@@ -18,6 +18,15 @@
       zalmyr: "Un trojan con le zanne e zero dignità: ora gli facciamo saltare il bus.",
       troll: "Un bidone di moccio con un QI da calcolatrice scarica. Facciamogli male con eleganza.",
       nyxie_0: "Nyxie scarica l'antenna: la telemetria ha appena cambiato umore."
+      ,
+      cabla: "Cablaggio obsoleto con faccia da errore: merda, qui il 2 fps è prestazione certificata.",
+      vapor: "Una valvola stitica più rumorosa del motore. Provaci a farla tacere.",
+      nebula: "Gas verde con denti di corrente: trattiamola come una migrazione e spariamo un fork.",
+      valvola: "Ghisa pressurizzata e manometri morenti. Apri il tubo prima che apra noi.",
+      monolito: "Una lastra litica con zero patch disponibili. Colpisci il firmware del basalto.",
+      fulgur: "Fulmini in gabbia e zero segnale 5G. Gli metto subito l'arrester.",
+      nexum_omega: "Nessun centro solido, solo assi incompatibili. Cazzo, è il progetto perfetto.",
+      primum_cor: "Un cuore pre-leggi con il fuoco spento. Gli facciamo cambiare era."
     }),
     introLinesByRole: Object.freeze({
       "Compagno / Supporto tattico": "Un segnale familiare vibra nell'antenna. Familiarità non significa normalità.",

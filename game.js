@@ -134,7 +134,15 @@
     { id:"grumoth", name:"Grùmoth", world:"planet", x:1750, y:1390, hp:200, threshold:50, color:"#9e916f", habitat:"Palude Appiccicosa", form:"Orrore rugoso e peloso: ogni pelo sussurra una parola diversa.", move:"Coro Follicolare", weakness:"impulso sonico", bonus:{bulletSpeed:20}, bonusText:"Velocità proiettili +20", lore:"L'epidermide ospita una rete di fonazione distribuita. La coscienza non rivendica un centro.", reaction:"Sembra l'ascella di un dio morto. E adesso pure l'ascella mi parla.", art:"M5 53l5-9-4-7 8-5-3-10 10 2 3-13 8 8 6-13 6 13 8-8 3 13 10-2-3 10 8 5-4 7 5 9-12 7H17z" },
     { id:"thessyr", name:"Thessyr", world:"space", x:1250, y:1110, hp:220, threshold:55, color:"#82c5d5", habitat:"Rotta di Verdalia", form:"Leviatano gravitazionale con satelliti incatenati alle corna.", move:"Orbita Vedova", weakness:"impulso stabilizzante", bonus:{speed:0.08}, bonusText:"Velocità nave +8%", lore:"La sua massa non descrive un corpo, ma un insieme di traiettorie costrette a ricordarlo.", reaction:"Ha pianeti sulle corna. Io non riesco nemmeno a tenere in ordine le chiavi del cazzo.", art:"M5 36q7-15 23-15l-8-13 12 8 4-12 4 12 12-8-8 13q16 0 23 15L56 49 36 61 16 49z M3 15l4-4 4 4-4 4z M61 15l4-4 4 4-4 4z" },
     { id:"khepruun", name:"Khepruun", world:"space", x:1750, y:720, hp:130, threshold:32, color:"#dec597", habitat:"Cintura degli asteroidi", form:"Fossile ambulante le cui impronte precedono ogni movimento.", move:"Passo Preumo", weakness:"impulso cronologico", bonus:{fireRate:0.02}, bonusText:"Ricarica arma -0,02 s", lore:"Un fossile che precede la propria traccia: la causalità viene registrata, non garantita.", reaction:"Lascia impronte dal futuro. Speriamo che almeno una porti fuori da questo posto del cazzo.", art:"M15 27l9-14 8 8 4-18 4 18 8-8 9 14-5 17 8 13-15-5-9 9-9-9-15 5 8-13z" },
-    { id:"zalmyr", name:"Zàlmyr", world:"space", x:250, y:1690, hp:90, threshold:22, color:"#db97d9", habitat:"Confine della Nebulosa", form:"Parassita cristallino con denti triangolari che ruotano sui circuiti.", move:"Morso Assiomatico", weakness:"impulso isolante", bonus:{bulletSpeed:35}, bonusText:"Velocità proiettili +35", lore:"Il parassita assimila architetture di calcolo e ne sostituisce gli assiomi con strutture geometriche autoreplicanti.", reaction:"Un virus coi denti. Almeno questo stronzo si presenta prima di fotterti il computer.", art:"M36 4l9 13 15-4-4 15 13 8-13 9 4 15-15-4-9 13-9-13-15 4 4-15-13-9 13-8-4-15 15 4z M36 24l12 20H24z" }
+    { id:"zalmyr", name:"Zàlmyr", world:"space", x:250, y:1690, hp:90, threshold:22, color:"#db97d9", habitat:"Confine della Nebulosa", form:"Parassita cristallino con denti triangolari che ruotano sui circuiti.", move:"Morso Assiomatico", weakness:"impulso isolante", bonus:{bulletSpeed:35}, bonusText:"Velocità proiettili +35", lore:"Il parassita assimila architetture di calcolo e ne sostituisce gli assiomi con strutture geometriche autoreplicanti.", reaction:"Un virus coi denti. Almeno questo stronzo si presenta prima di fotterti il computer.", art:"M36 4l9 13 15-4-4 15 13 8-13 9 4 15-15-4-9 13-9-13-15 4 4-15-13-9 13-8-4-15 15 4z M36 24l12 20H24z" },
+    { id:"cabla", name:"Cabla", world:"planet", x:1360, y:1180, hp:75, threshold:15, atk:22, def:28, spd:18, type:"metallo", role:"Disturbo comico", habitat:"Opalia", form:"Groviglio di cavi VGA, ventole grippate e display CRT crepato con faccina storta a 2 fps.", move:"Loop di Frame", secondary:"Scarica Catodica", weakness:"impulso isolante", bonus:{conversionYield:1, materialYield:.04}, bonusText:"Resa materiali +4%", lore:"Backup su silicio marcio: sembra il router di mio nonno dopo un temporale.", reaction:"Un frigorifero con HDMI. Ancora mi chiede il cavo in avvio.", color:"#9d9b8a", art:"M8 46l8-24 12 7 8-15 8 15 12-7 8 24-11 12H19z" },
+    { id:"vapor", name:"Vapor", world:"planet", x:1510, y:920, hp:70, threshold:14, atk:20, def:18, spd:21, type:"fluido", role:"Esca comica", habitat:"Silice", form:"Sacca di vapore tiepido e sbilenco con valvola che fischia fuori tempo.", move:"Sbuffo Fuori Fase", secondary:"Condensa Storta", weakness:"impulso a bassa pressione", bonus:{captureRange:8}, bonusText:"Portata cattura +8", lore:"Corrente d'aria senza direzione. Fa più rumore una porta che cigola.", reaction:"È una nuvola con l'alitosi termica. Lasciate stare il clima.", color:"#b8c8b1", art:"M16 29q-8-14 8-20 9-10 20-2 12-7 21 5 15-3 20 12-1 16-16 14H20q-14 3-20-12z" },
+    { id:"nebula", name:"Nebula", world:"planet", x:430, y:610, hp:150, threshold:38, atk:30, def:22, spd:24, type:"fluido", role:"Controllo area", habitat:"Orbis", form:"Colonna di gas verde-acido e filamenti elettrici a forma di medusa trasparente.", move:"Nube Corrosiva", secondary:"Filamento Tossico", weakness:"impulso stabilizzante", bonus:{captureRange:12}, bonusText:"Portata cattura +12", lore:"Aerosol reattivo che scioglie le guarnizioni prima ancora del contatto.", reaction:"Una medusa tossica a gravità zero. E io senza guanti.", color:"#88c779", art:"M36 8q16 10 9 25 18 12 6 28-7 13-15 14-8-1-15-14-12-16 6-28-7-15 9-25z" },
+    { id:"valvola", name:"Valvola", world:"planet", x:820, y:1460, hp:220, threshold:55, atk:27, def:36, spd:14, type:"metallo", role:"Difensore", habitat:"Tenebra", form:"Anello di ghisa con pistoni a vapore e manometri incrinati che sbuffano getti roventi.", move:"Colpo di Pressione", secondary:"Sfiato Caldo", weakness:"impulso magnetico", bonus:{hullHpPercent:.10}, bonusText:"HP scafo +10%", lore:"Regolatore idraulico rimasto bloccato su sovrapressione.", reaction:"Un termosifone con complessi d'onnipotenza. Chiude il tubo.", color:"#bd8159", art:"M36 8q20 8 20 28t-20 28Q16 64 16 36T36 8z M36 24q8 0 8 12t-8 12q-8 0-8-12t8-12z" },
+    { id:"monolito", name:"Monolito", world:"planet", x:1650, y:480, hp:250, threshold:62, atk:32, def:40, spd:12, type:"metallo", role:"Difensore tattico", habitat:"Albedo", form:"Lastra di basalto incisa da glifi consumati, tenuta sospesa da schegge magnetiche.", move:"Sigillo di Basalto", secondary:"Scheggia Litica", weakness:"sensore causale", bonus:{hullHpPercent:.14}, bonusText:"HP scafo +14%", lore:"Archivio litico sensibile solo a frequenze estinte.", reaction:"Una pietra con il Wi-Fi spento. Finalmente un database competente.", color:"#7e8177", art:"M20 64l-5-38 8-16 27 7 7 47-18 7z M24 28l23 5M23 39l25 6" },
+    { id:"fulgur", name:"Fulgur", world:"planet", x:300, y:1190, hp:135, threshold:34, atk:35, def:20, spd:31, type:"luce", role:"Assaltatore", habitat:"Caligo", form:"Nucleo incandescente trattenuto da gabbie di filamenti metallici che crepitano ad arco.", move:"Arco di Fase", secondary:"Frusta Plasmatica", weakness:"impulso ottico", bonus:{fireRate:.03}, bonusText:"Ricarica arma -0,03 s", lore:"Scarica intrappolata in un'orbita instabile.", reaction:"Un fulmine in gabbia che vuole il contratto fisso.", color:"#d9b15c", art:"M36 5l8 22 19-8-12 17 12 9-20 3-7 19-7-19-20-3 12-9-12-17 19 8z" },
+    { id:"nexum_omega", name:"Nexum Ω", world:"planet", x:1260, y:260, hp:260, threshold:75, atk:38, def:25, spd:38, type:"ombra", role:"Burst tattico", habitat:"Sutura", form:"Sfera aperta di anelli concentrici in lega opaca e filamenti ottici su assi incompatibili, senza centro solido.", move:"Collasso di Traiettoria", secondary:"Taglio Quantistico", weakness:"impulso isolante", bonus:{fireRate:.05}, bonusText:"Ricarica arma -0,05 s", lore:"Matrice computazionale che rende retroattivamente necessario l'evento.", reaction:"Ha tre assi temporali e nessuna assicurazione. È già fuori legge.", color:"#899bba", art:"M36 8a28 28 0 1 1 0 56 28 28 0 1 1 0-56z M36 16a20 20 0 1 0 0 40 20 20 0 1 0 0-40z" },
+    { id:"primum_cor", name:"Primum Cor", world:"planet", x:1680, y:1600, hp:310, threshold:85, atk:32, def:45, spd:18, type:"metallo", role:"Difensore apocalittico", habitat:"Esca", form:"Nucleo di roccia vetrosa e ferro meteoritico spaccato in tre blocchi massicci con brace fredda tra le crepe.", move:"Verdetto d'Origine", secondary:"Sisma Fossile", weakness:"sensore causale", bonus:{hullHpPercent:.18}, bonusText:"HP scafo +18%", lore:"Campione residuo di una fase termodinamica anteriore alle leggi note.", reaction:"Un meteorite con una causa in tribunale. Gli cedo il pianeta.", color:"#7f6a62", art:"M36 5l18 12 10 31-12 17H20l-12-17 10-31z M28 31l8-10 8 10-8 11z" }
   ];
   const legacySpecies = creatureSpecies.slice();
   const legacyArt = [
@@ -156,10 +164,13 @@
   });
   const secondaryMoves = ["Puntura Ionica", "Campana di Massa", "Scheggia Solare", "Bullone Cinetico", "Morso Parallattico", "Pressione Colloidale", "Coda di Brina", "Raggio Obliquo", "Stretta Dermica", "Marea di Massa", "Artiglio Fossile", "Scheggia Logica"];
   const roles = ["Disturbo", "Difensore", "Attaccante ricorrente", "Difensore", "Evasione", "Controllo", "Attaccante termico", "Supporto rapido", "Ostacolo biologico", "Controllo gravitazionale", "Manipolazione temporale", "Sabotatore"];
-  atlasSpecies.forEach((creature, index) => { creature.secondary = secondaryMoves[index]; creature.role = roles[index]; });
+  atlasSpecies.forEach((creature, index) => {
+    if (!creature.secondary) creature.secondary = secondaryMoves[index];
+    if (!creature.role) creature.role = roles[index];
+  });
   const NYXIE_ID = "nyxie_0";
   const nyxie = {
-    id: NYXIE_ID, name: "Nyxie", world: "companion", color: "#85f2df", hp: 90, threshold: null,
+    id: NYXIE_ID, name: "Nyxie", world: "companion", color: "#e0b84d", hp: 90, threshold: null,
     level: 2, speed: 12, role: "Compagno / Supporto tattico",
     form: "Piccolo organismo bio-elettrico a filamenti scuri e micro-cristalli luminescenti; un'antenna scarica al variare della telemetria.",
     lore: "La telemetria non riesce a stabilire se Nyxie segua la nave o se la nave stia orbitando il suo segnale.",
@@ -173,6 +184,8 @@
     nakrion:"ombra", varkhel:"metallo", aurexis:"luce", dromm:"metallo", ishkara:"ombra",
     ooblith:"fluido", nivorath:"fluido", velum:"luce", grumoth:"ombra", thessyr:"metallo",
     khepruun:"metallo", zalmyr:"ombra", veli:"luce", troll:"fluido",
+    cabla:"metallo", vapor:"fluido", nebula:"fluido", valvola:"metallo", monolito:"metallo",
+    fulgur:"luce", nexum_omega:"ombra", primum_cor:"metallo",
     lume:"luce", ronzio:"ombra", scoria:"metallo", cuspide:"fluido", marea:"fluido", ferrite:"metallo", nyxie_0:"luce"
   };
   const battleProfiles = {
@@ -189,7 +202,9 @@
   for (const creature of [...atlasSpecies, ...legacySpecies, nyxie]) {
     creature.type = battleTypes[creature.id];
     const profile = battleProfiles[creature.type];
-    creature.atk = profile.atk; creature.def = profile.def; creature.spd = profile.spd + (creature.speed - 10);
+    creature.atk = Number.isFinite(creature.atk) ? creature.atk : profile.atk;
+    creature.def = Number.isFinite(creature.def) ? creature.def : profile.def;
+    creature.spd = Number.isFinite(creature.spd) ? creature.spd : profile.spd + (creature.speed - 10);
     creature.moves = [
       { name: creature.move, type: creature.type, effect: "damage", power: creature.id === NYXIE_ID ? 20 : 32, nonlethal: creature.id === NYXIE_ID },
       { name: creature.secondary, type: creature.type, effect: "confuse" },
@@ -220,6 +235,11 @@
     radius: index % 5 === 0 ? 70 : 53, color: ["#6ec799", "#c48e76", "#9397c5", "#76a6a2", "#ac9a7c"][index % 5],
     creature: speciesArchive[index].id
   }));
+  const planetCreatureOverrides = {
+    opalia: "cabla", silice: "vapor", orbis: "nebula", tenebra: "valvola",
+    albedo: "monolito", caligo: "fulgur", sutura: "nexum_omega", esca: "primum_cor"
+  };
+  planets.forEach(planet => { if (planetCreatureOverrides[planet.id]) planet.creature = planetCreatureOverrides[planet.id]; });
   const planetById = new Map(planets.map(planet => [planet.id, planet]));
   const systemById = new Map(systems.map(system => [system.id, system]));
   const sectors = systems.flatMap(system => [1, 2].map(number => ({
@@ -312,12 +332,17 @@
     ["nakrion", "nakrion"], ["varkhel", "varkhel"], ["aurexis", "aurexis"], ["dromm", "dromm"],
     ["ishkara", "ishkara"], ["ooblith", "ooblith"], ["nivorath", "nivorath"], ["velum", "velum"],
     ["grumoth", "grumoth"], ["thessyr", "thessyr"], ["khepruun", "khepruun"], ["zalmyr", "zalmyr"],
-    ["veli", "velox"], ["troll", "troll-gigante"]
+    ["veli", "velox"], ["troll", "troll-gigante"],
+    ["cabla", "cabla"], ["vapor", "vapor"], ["nebula", "nebula"], ["valvola", "valvola"],
+    ["monolito", "monolito"], ["fulgur", "fulgur"], ["nexum_omega", "nexum-omega"], ["primum_cor", "primum-cor"]
   ]);
   const creatureImages = new Map();
   if (typeof Image !== "undefined") for (const creature of atlasRoster) {
     const image = new Image();
-    image.src = `assets/creatures/${spriteFiles.get(creature.id)}.png`;
+    const file = spriteFiles.get(creature.id);
+    image.src = ["cabla","vapor","nebula","valvola","monolito","fulgur","nexum_omega","primum_cor"].includes(creature.id)
+      ? `assets/creatures/${file}.svg`
+      : `assets/creatures/${file}.png`;
     creatureImages.set(creature.id, image);
   }
   function silhouetteSvg(creature) {
@@ -849,6 +874,7 @@
     const total = {
       speed: 0, acceleration: 0, dashSpeed: 0, dashCooldown: 0, fireRate: 0, bulletSpeed: 0, captureRange: 0,
       hullHp: 0, hullRegen: 0, damageReduction: 0, jumpSpeed: 0,
+      hullHpPercent: 0, materialYield: 0,
       scanRange: 0, rareHighlight: 0, areaDetail: 0, weaponDamage: 0,
       stasisChance: 0, debuffResistance: 0, debuffDuration: 0,
       captureThreshold: 0, rareCapture: 0, capsuleCapacity: 0,
@@ -914,7 +940,8 @@
     if (awarded) { dirty = true; persist(); }
   }
   function effectiveBattleHp(creature) {
-    return (creature.hp || creature.maxHp || 80) + activeBonuses().hullHp;
+    const bonus = activeBonuses();
+    return Math.round((creature.hp || creature.maxHp || 80) * (1 + bonus.hullHpPercent)) + bonus.hullHp;
   }
   function effectiveCaptureThreshold(creature) {
     const bonus = activeBonuses();
@@ -2025,7 +2052,8 @@
     opponentHp.className = `hp-fill${battle.hp / creature.maxHp <= .2 ? " hp-critical" : battle.hp / creature.maxHp <= .5 ? " hp-warning" : ""}`;
     document.getElementById("player-name").textContent = fighter ? fighter.name : "NAVICELLA";
     document.getElementById("player-level").textContent = fighter ? `LV ${String(fighter.level).padStart(2, "0")}` : "UNITÀ";
-    const playerMaxHp = fighter ? effectiveBattleHp(fighter) : 100 + activeBonuses().hullHp;
+    const bonus = activeBonuses();
+    const playerMaxHp = fighter ? effectiveBattleHp(fighter) : Math.round(100 * (1 + bonus.hullHpPercent)) + bonus.hullHp;
     const currentPlayerHp = fighter ? battle.teamHp[fighter.id] : battle.shipHp;
     document.getElementById("player-hp-value").textContent = `${currentPlayerHp}/${playerMaxHp}`;
     playerHp.style.width = `${Math.max(0, currentPlayerHp / playerMaxHp * 100)}%`;
@@ -2086,7 +2114,7 @@
     const opponentFirst = fighter && (creature.spd > fighter.spd ||
       (creature.spd === fighter.spd && creature.level > fighter.level));
     battle = {
-      creature, hp: creature.maxHp, shipHp: 100 + activeBonuses().hullHp, teamHp, fighter: fighter?.id || null, turn: 0,
+      creature, hp: creature.maxHp, shipHp: Math.round(100 * (1 + activeBonuses().hullHpPercent)) + activeBonuses().hullHp, teamHp, fighter: fighter?.id || null, turn: 0,
       turnOwner: opponentFirst ? "opponent" : "player", window: false, revived: false, guard: false,
       hinder: false, allyGuard: false, allyBoost: false, lastAction: "player",
       bus: { menu: "main", busy: false, delay: 0, next: "", allyConfused: 0, enemyConfused: 0, enemyStasis: 0, itemsUsed: 0, allyShield: false, enemyShield: false }
@@ -2438,7 +2466,7 @@
         if (stage !== 2) {
           journey.nodes[journey.planet] = 2;
           const material = blackBoxModules[planets.findIndex(entry => entry.id === journey.planet) % blackBoxModules.length].material;
-          save.materials[material] += 2 + activeBonuses().conversionYield;
+          save.materials[material] += 2 + activeBonuses().conversionYield + (activeBonuses().materialYield >= .04 ? 1 : 0);
         }
         save.relics.push(relic.id);
         const material = blackBoxModules[planets.findIndex(entry => entry.id === journey.planet) % blackBoxModules.length].material;
@@ -2655,7 +2683,8 @@
     if (save.destroyed.includes(rock.id)) return;
     save.destroyed.push(rock.id);
     const found = materialTypes[rock.material];
-    const yieldCount = 1 + activeBonuses().conversionYield;
+    const bonus = activeBonuses();
+    const yieldCount = 1 + bonus.conversionYield + (bonus.materialYield >= .04 ? 1 : 0);
     save.materials[rock.material] += yieldCount;
     if (rock.material === "metal") save.parts++;
     dirty = true; persist(); updateHud();

@@ -509,7 +509,10 @@ test("nove celle richiedono componenti consegnati e ricerca prima di decifrare i
   const systems = ["origine", "soglia", "specchio", "abisso"];
   const sectors = systems.flatMap(id => [`${id}:1`, `${id}:2`]);
   const planetIds = ["verdalia", "ruggine", "lunarga", "cineria", "vetria", "talassa", "brina", "umbra", "ferrox", "sidera", "mirida", "nexia", "opalia", "silice", "orbis", "tenebra", "albedo", "caligo", "sutura", "esca"];
-  const creatures = ["nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum", "grumoth", "thessyr", "khepruun", "zalmyr", "veli", "troll"];
+  const creatures = [
+    "nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum", "grumoth", "thessyr", "khepruun", "zalmyr", "veli", "troll",
+    "cabla", "vapor", "nebula", "valvola", "monolito", "fulgur", "nexum_omega", "primum_cor"
+  ];
   const state = fixture("space", 800, 1000, {
     materials: { polymer: 10, metal: 10, crystal: 10, isotope: 10 },
     creatures, seen: creatures, team: creatures.slice(0, 6), relics: planetIds.map(id => `relic-core:${id}`),
@@ -585,6 +588,9 @@ test("la musica passa alla traccia battle e torna all'esplorazione dopo la fuga"
 });
 
 test("Nyxie usa l'artwork materico in Atlante e lotta, senza sostituire la sagoma overworld", () => {
+  const nyxieSvg = fs.readFileSync(path.join(__dirname, "..", "assets", "creatures", "nyxie-atlas.svg"), "utf8");
+  assert.match(nyxieSvg, /stop-color="#fff1af"/);
+  assert.doesNotMatch(nyxieSvg, /#536c70/);
   const atlas = game(fixture("space", 800, 1000));
   atlas.start(); atlas.press("l");
   const companion = atlas.node("pc-actions").children.find(item => item.dataset.pcAction === "atlas:nyxie_0");
@@ -820,14 +826,14 @@ test("completamento planetario usa dati salvati, registra i cartelli e distingue
   clickPcAction(noFauna, "hub:map"); clickPcAction(noFauna, "map:universe:Specchio");
   clickPcAction(noFauna, "map:system:specchio"); clickPcAction(noFauna, "map:sector:specchio:1");
   clickPcAction(noFauna, "map:select:planet:opalia");
-  assert.match(contentText(noFauna.node("map-view")), /CATTURA N\/A/);
-  assert.match(contentText(noFauna.node("map-view")), /100% ✓/);
+  assert.match(contentText(noFauna.node("map-view")), /CATTURA 0%/);
+  assert.match(contentText(noFauna.node("map-view")), /66%/);
 });
 
 test("Nyxie compare sempre nell'Atlante senza contare come fauna incontrata", () => {
   const g = game(fixture("space", 800, 1000));
   g.start(); g.press("l");
-  assert.match(g.node("dialog-title").textContent, /0\/14/);
+  assert.match(g.node("dialog-title").textContent, /0\/22/);
   clickPcAction(g, "atlas:nyxie_0");
   assert.match(g.node("dialog-text").textContent, /nyxie_0 · NON CATTURABILE · SLOT 1 FISSO/);
   assert.match(g.node("dialog-text").textContent, /HP base: 90 · cattura: —/);
@@ -841,7 +847,10 @@ test("completamento totale raggiunge 100% solo con tutte le superfici e le attiv
   const systems = ["origine", "soglia", "specchio", "abisso"];
   const sectors = systems.flatMap(id => [`${id}:1`, `${id}:2`]);
   const bodyIds = sectors.flatMap((id, index) => [`${id}:satellite`, ...(index % 2 === 0 ? [`${id}:asteroide`] : [])]);
-  const active = ["nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum", "grumoth", "thessyr", "khepruun", "zalmyr", "veli", "troll"];
+  const active = [
+    "nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum", "grumoth", "thessyr", "khepruun", "zalmyr", "veli", "troll",
+    "cabla", "vapor", "nebula", "valvola", "monolito", "fulgur", "nexum_omega", "primum_cor"
+  ];
   const initial = fixture("space", 800, 1000, { creatures: active, team: [], seen: active });
   initial.relics = [...names.map(id => `relic-core:${id}`), "relic-troll", "relic-disc", "relic-seed"];
   initial.exploration = {
@@ -887,8 +896,8 @@ test("Core Bus seleziona materiale, inietta solo nello slot compatibile e B chiu
   assert.equal(keyboard.saved().blackBox.delivered.stasis, 2);
 });
 
-test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", () => {
-  const g = game(planetFixture("albedo", "abisso", {
+test("il PC fabbrica capsule e la cattura assegna una nuova creatura alla squadra attiva", () => {
+  const g = game(planetFixture("opalia", "specchio", {
     player: { x: 1190, y: 1660 },
     heading: { x: 1, y: 0 }, materials: { polymer: 1, metal: 1, crystal: 0, isotope: 0 }
   }));
@@ -900,13 +909,13 @@ test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", ()
   battleAction(g, "attack"); battleAction(g, "weak");
   chooseCapsule(g);
   assert.equal(g.saved().capsules, 0);
-  assert.deepEqual(g.saved().creatures, ["veli"]);
-  assert.deepEqual(g.saved().team, ["nyxie_0", "veli"]);
-  assert.match(g.node("dialog-text").textContent, /entità gassosa/i);
+  assert.deepEqual(g.saved().creatures, ["cabla"]);
+  assert.deepEqual(g.saved().team, ["nyxie_0", "cabla"]);
+  assert.match(g.node("dialog-text").textContent, /router di mio nonno|Assegnata alla squadra attiva/i);
   g.press("z");
   g.press("p");
   clickPcAction(g, "section:team");
-  assert.match(contentText(g.node("pc-actions")), /velocità \+5%/i);
+  assert.match(contentText(g.node("pc-actions")), /Resa materiali \+4%/i);
 });
 
 test("la squadra è limitata a sei e le creature in più restano nell'hangar", () => {
@@ -987,7 +996,7 @@ test("l'atlante mostra le sagome incognite e rivela solo le creature incontrate,
   const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
   g.start(); g.press("l");
   const entries = g.node("pc-actions").children.filter(node => node.dataset.pcAction?.startsWith("atlas:"));
-  assert.equal(entries.length, 15);
+  assert.equal(entries.length, 23);
   const companion = entries.find(node => node.dataset.pcAction === "atlas:nyxie_0");
   assert.equal(companion.disabled, false);
   const wild = entries.filter(node => node !== companion);
@@ -1297,11 +1306,15 @@ test("nessuna creatura nello spazio e al massimo una creatura attiva per pianeta
     ["cineria", "origine", "dromm"], ["vetria", "origine", "ishkara"], ["talassa", "soglia", "ooblith"],
     ["brina", "soglia", "nivorath"], ["umbra", "soglia", "velum"], ["ferrox", "soglia", "grumoth"],
     ["sidera", "soglia", "thessyr"], ["mirida", "specchio", "khepruun"], ["nexia", "specchio", "zalmyr"],
-    ["opalia", "specchio", "lume"], ["silice", "specchio", "ronzio"], ["orbis", "specchio", "scoria"],
-    ["tenebra", "abisso", "cuspide"], ["albedo", "abisso", "veli"], ["caligo", "abisso", "marea"],
-    ["sutura", "abisso", "ferrite"], ["esca", "abisso", "troll"]
+    ["opalia", "specchio", "cabla"], ["silice", "specchio", "vapor"], ["orbis", "specchio", "nebula"],
+    ["tenebra", "abisso", "valvola"], ["albedo", "abisso", "monolito"], ["caligo", "abisso", "fulgur"],
+    ["sutura", "abisso", "nexum_omega"], ["esca", "abisso", "primum_cor"]
   ];
-  const selected = new Set(["nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum", "grumoth", "thessyr", "khepruun", "zalmyr", "veli", "troll"]);
+  const selected = new Set([
+    "nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum",
+    "grumoth", "thessyr", "khepruun", "zalmyr", "veli", "troll",
+    "cabla", "vapor", "nebula", "valvola", "monolito", "fulgur", "nexum_omega", "primum_cor"
+  ]);
   for (const [id, system, creature] of assignments) {
     const g = game(planetFixture(id, system));
     g.start();
@@ -1316,10 +1329,10 @@ test("nessuna creatura nello spazio e al massimo una creatura attiva per pianeta
   }
 });
 
-test("Velox e il troll hanno il nome e il concept approvati", () => {
+test("Atlante aggiornato: Velox, Troll e 8 nuove specie", () => {
   const legacy = game(fixture("space", 800, 1000, { creatures: ["veli", "troll"], team: ["veli", "troll"] }));
   legacy.start(); legacy.press("l");
-  assert.match(legacy.node("dialog-text").textContent, /14 creature attive/i);
+  assert.match(legacy.node("dialog-text").textContent, /22 creature attive/i);
   const velox = legacy.node("pc-actions").children.find(node => node.dataset.pcAction === "atlas:veli");
   assert.match(velox.innerHTML, /Velox/);
   clickPcAction(legacy, "atlas:veli");
@@ -1327,6 +1340,26 @@ test("Velox e il troll hanno il nome e il concept approvati", () => {
   clickPcAction(legacy, "atlas");
   clickPcAction(legacy, "atlas:troll");
   assert.equal(legacy.node("dialog-title").textContent, "Troll gigante e stupido");
+});
+
+test("le 8 nuove creature hanno scheda, mosse, statistiche e artwork SVG", () => {
+  const g = game(fixture("space", 800, 1000, { creatures: ["cabla"], seen: ["cabla"] }));
+  g.start(); g.press("l");
+  const ids = ["cabla", "vapor", "nebula", "valvola", "monolito", "fulgur", "nexum_omega", "primum_cor"];
+  for (const id of ids) {
+    const entry = g.node("pc-actions").children.find(node => node.dataset.pcAction === `atlas:${id}`);
+    assert.equal(Boolean(entry), true, id);
+  }
+  clickPcAction(g, "atlas:cabla");
+  assert.match(g.node("dialog-text").textContent, /HP base: 75/);
+  assert.match(g.node("dialog-text").textContent, /Resa materiali \+4%/);
+  assert.match(g.node("dialog-text").textContent, /Loop di Frame/);
+  assert.match(g.node("dialog-text").textContent, /Scarica Catodica/);
+  const files = ["cabla", "vapor", "nebula", "valvola", "monolito", "fulgur", "nexum-omega", "primum-cor"];
+  for (const file of files) {
+    const svg = fs.readFileSync(path.join(__dirname, "..", "assets", "creatures", `${file}.svg`), "utf8");
+    assert.match(svg, /^<svg /);
+  }
 });
 
 test("ogni creatura attiva ha una sprite PNG trasparente a risoluzione piena", () => {
