@@ -11,7 +11,8 @@ function fixture(world, x, y, extra = {}) {
   return {
     world, player: { x, y }, heading: { x: 0, y: -1 },
     visited: { space: [], planet: [] }, destroyed: [], relics: [],
-    materials: { scrap: 0, crystal: 0 }, ...extra
+    materials: { polymer: 0, metal: 0, crystal: 0, isotope: 0 },
+    capsules: 0, creatures: [], team: [], blackBox: { repaired: [] }, upgrades: [], ...extra
   };
 }
 
@@ -65,6 +66,12 @@ function game(initial, shared = {}) {
   return { node, frame, press, start, shared, saved: () => JSON.parse(shared[key]) };
 }
 
+function clickPcAction(g, action) {
+  const button = g.node("pc-actions").children.find(item => item.dataset.pcAction === action);
+  assert.ok(button, `missing PC action: ${action}`);
+  button.listeners.get("click")();
+}
+
 test("A legge i cartelli e richiude il dialogo senza sparare", () => {
   const g = game(fixture("space", 800, 1000));
   g.start(); g.press("z");
@@ -72,7 +79,7 @@ test("A legge i cartelli e richiude il dialogo senza sparare", () => {
   assert.equal(g.node("dialog-title").textContent, "Benvenuti nel settore");
   g.press("z"); g.frame(15);
   assert.equal(g.node("dialog").hidden, true);
-  assert.equal(g.saved().materials.scrap, 0);
+  assert.equal(g.saved().materials.metal, 0);
 });
 
 test("atterraggio, ritorno nello spazio e progressi sono persistenti", () => {
@@ -90,11 +97,12 @@ test("atterraggio, ritorno nello spazio e progressi sono persistenti", () => {
 test("reliquie uniche e inventario sopravvivono al riavvio", () => {
   const g = game(fixture("planet", 1430, 1375));
   g.start(); g.press("z");
-  assert.equal(g.node("dialog-title").textContent, "Caccole di Troll");
+  assert.equal(g.node("dialog-title").textContent, "Biopolimero Trollide");
+  assert.match(g.node("dialog-text").textContent, /Caccole di Troll/);
   assert.deepEqual(g.saved().relics, ["relic-troll"]);
   const restored = game(null, g.shared);
   restored.start(); restored.press("Shift");
-  assert.match(restored.node("dialog-text").textContent, /Caccole di Troll/);
+  assert.match(restored.node("dialog-text").textContent, /Biopolimero Trollide/);
   restored.press("Shift"); restored.press("z");
   assert.equal(restored.node("dialog").hidden, true);
   assert.deepEqual(restored.saved().relics, ["relic-troll"]);
@@ -103,7 +111,7 @@ test("reliquie uniche e inventario sopravvivono al riavvio", () => {
 test("i proiettili distruggono oggetti e assegnano materiali diversi", () => {
   const g = game(fixture("space", 800, 700, { heading: { x: 0, y: 1 } }));
   g.start(); g.press("z"); g.frame(20);
-  assert.equal(g.saved().materials.scrap, 1);
+  assert.equal(g.saved().materials.metal, 1);
   assert.ok(g.saved().destroyed.includes("space-first"));
 
   const rare = game(fixture("planet", 853, 1250, { heading: { x: 0, y: 1 } }));
@@ -140,11 +148,90 @@ test("i cartelli di Verdalia e i pianeti non ancora visitabili sono interattivi"
 test("la raccolta di materiali unisce lore scientifica e reazione del protagonista", () => {
   const scrap = game(fixture("space", 800, 700, { heading: { x: 0, y: 1 } }));
   scrap.start(); scrap.press("z"); scrap.frame(20);
-  assert.match(scrap.node("notice").textContent, /lega pre-bellica sinterizzata/i);
+  assert.match(scrap.node("notice").textContent, /lega ferrosa sinterizzata/i);
   assert.match(scrap.node("notice").textContent, /non fa schifo/i);
 
   const crystal = game(fixture("planet", 853, 1250, { heading: { x: 0, y: 1 } }));
   crystal.start(); crystal.press("z"); crystal.frame(20);
   assert.match(crystal.node("notice").textContent, /risonanza quantistica/i);
   assert.match(crystal.node("notice").textContent, /cazzo/i);
+});
+
+test("i depositi forniscono tutte e quattro le categorie tecnologiche", () => {
+  const targets = [
+    { x: 60, y: 110, heading: { x: 1, y: 0 }, material: "polymer" },
+    { x: 199, y: 277, heading: { x: 1, y: 0 }, material: "metal" },
+    { x: 398, y: 210, heading: { x: 0, y: -1 }, material: "crystal" },
+    { x: 659, y: 341, heading: { x: 0, y: -1 }, material: "isotope" }
+  ];
+  for (const target of targets) {
+    const g = game(fixture("space", target.x, target.y, { heading: target.heading }));
+    g.start(); g.press("z"); g.frame(5);
+    assert.equal(g.saved().materials[target.material], 1, `${target.material} deposit`);
+  }
+});
+
+test("i salvataggi legacy migrano i materiali senza perdere i progressi", () => {
+  const legacy = fixture("space", 910, 770, { materials: { scrap: 7, crystal: 3 } });
+  const g = game(legacy);
+  g.start();
+  assert.equal(g.saved().materials.metal, 7);
+  assert.equal(g.saved().materials.crystal, 3);
+  assert.equal(g.saved().materials.polymer, 0);
+  assert.equal(g.saved().player.x, 910);
+});
+
+test("il PC ripara i quattro moduli e sblocca log e messaggio finale", () => {
+  const g = game(fixture("space", 800, 1000, { materials: { polymer: 10, metal: 10, crystal: 10, isotope: 10 } }));
+  g.start(); g.press("p");
+  for (const id of ["stasis", "telemetry", "optics", "memory"]) clickPcAction(g, `repair:${id}`);
+  assert.deepEqual(g.saved().blackBox.repaired, ["stasis", "telemetry", "optics", "memory"]);
+  assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
+  assert.match(g.node("dialog-text").textContent, /MESSAGGIO FINALE/);
+  assert.match(g.node("dialog-text").textContent, /non custodiva una risposta/i);
+});
+
+test("il PC fabbrica capsule e la cattura assegna la creatura alla squadra attiva", () => {
+  const g = game(fixture("space", 550, 680, {
+    heading: { x: 1, y: 0 }, materials: { polymer: 1, metal: 1, crystal: 0, isotope: 0 }
+  }));
+  g.start(); g.press("p");
+  clickPcAction(g, "craft");
+  assert.equal(g.saved().capsules, 1);
+  g.press("p"); g.press("z"); g.frame(10);
+  g.press("c");
+  assert.equal(g.saved().capsules, 0);
+  assert.deepEqual(g.saved().creatures, ["ronzio"]);
+  assert.deepEqual(g.saved().team, ["ronzio"]);
+  assert.match(g.node("notice").textContent, /sciame senziente/i);
+  g.press("p");
+  assert.match(g.node("dialog-text").textContent, /ricarica arma -0\.03 s/i);
+});
+
+test("la squadra è limitata a sei e le creature in più restano nell'hangar", () => {
+  const roster = ["lume", "ronzio", "scoria", "cuspide", "veli", "marea", "ferrite", "troll"];
+  const g = game(fixture("space", 800, 1000, { creatures: roster, team: roster.slice(0, 6) }));
+  g.start(); g.press("p");
+  assert.match(g.node("dialog-text").textContent, /Hangar: 2 creature/);
+  clickPcAction(g, "team:lume");
+  clickPcAction(g, "team:ferrite");
+  assert.equal(g.saved().team.length, 6);
+  assert.ok(g.saved().team.includes("ferrite"));
+  clickPcAction(g, "team:troll");
+  assert.equal(g.saved().team.includes("troll"), false);
+});
+
+test("l'albero del PC applica prerequisiti e costi delle rimappature", () => {
+  const g = game(fixture("space", 800, 1000, {
+    materials: { polymer: 5, metal: 5, crystal: 10, isotope: 4 }
+  }));
+  g.start(); g.press("p");
+  clickPcAction(g, "upgrade:phase");
+  assert.deepEqual(g.saved().upgrades, []);
+  clickPcAction(g, "upgrade:vector");
+  clickPcAction(g, "upgrade:phase");
+  clickPcAction(g, "upgrade:causal");
+  assert.deepEqual(g.saved().upgrades, ["vector", "phase", "causal"]);
+  assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
+  assert.match(g.node("dialog-text").textContent, /portata cattura \+25/i);
 });
