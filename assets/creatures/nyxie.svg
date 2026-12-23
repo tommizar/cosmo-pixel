@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="title">
+  <title id="title">Nyxie, organismo bioelettrico</title>
+  <defs>
+    <radialGradient id="body"><stop stop-color="#41666d"/><stop offset="1" stop-color="#102832"/></radialGradient>
+    <linearGradient id="crystal" x2="1" y2="1"><stop stop-color="#e3fff6"/><stop offset=".5" stop-color="#73e8d4"/><stop offset="1" stop-color="#258f9e"/></linearGradient>
+  </defs>
+  <g fill="none" stroke="#1b3741" stroke-width="8" stroke-linecap="round">
+    <path d="M92 121Q39 105 27 68M148 117Q198 99 212 54M105 153Q62 192 35 191M139 156Q183 199 214 187M116 88Q114 43 122 22"/>
+    <path d="M58 93 47 76M175 98l15-19M76 177l-18 17M164 178l17 19" stroke-width="4"/>
+  </g>
+  <g fill="url(#crystal)" stroke="#173b45" stroke-width="3">
+    <path d="M122 9l9 13-9 13-9-13zM27 57l8 11-8 12-8-12zM212 42l8 12-8 12-8-12zM34 180l8 11-8 11-8-11zM214 176l8 11-8 11-8-11z"/>
+  </g>
+  <path d="M71 101Q62 79 78 71q19-7 34 8Q123 56 142 69q13 6 16 26 30-7 40 16-2 34-32 48l-10 31-23-16-16 29-17-28-23 14-8-31Q43 141 49 117q5-13 22-16z" fill="url(#body)" stroke="#0a1c24" stroke-width="7" stroke-linejoin="round"/>
+  <g fill="url(#crystal)" stroke="#204c52" stroke-width="2">
+    <path d="M76 108l9-13 9 13-9 13zM151 99l8-11 8 11-8 11zM101 146l8-11 8 11-8 11zM141 150l7-10 7 10-7 10z"/>
+  </g>
+  <path d="M91 125q8-11 16 0M137 125q8-11 16 0" fill="none" stroke="#d7fff4" stroke-width="6" stroke-linecap="round"/>
+  <path d="M110 150q11 9 22 0" fill="none" stroke="#a8f4e3" stroke-width="3" stroke-linecap="round"/>
+  <path d="M116 48l8-8-2 9 7-3-7 12 1-8z" fill="#eaffce"/>
+</svg>

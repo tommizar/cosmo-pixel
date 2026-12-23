@@ -349,7 +349,7 @@ test("Nyxie è lo slot iniziale fisso, migra nei vecchi salvataggi e risponde al
   });
   assert.equal(g.node("notice").hidden, false);
   assert.ok(g.node("notice").textContent.length > 0);
-  assert.ok(g.node("notice").classes.has("notice-compact"));
+  assert.ok(g.node("notice").classes.has("notice-nyxie"));
   g.press("p"); clickPcAction(g, "section:team");
   assert.equal(findAction(g, "team:nyxie_0").disabled, true);
   assert.match(contentText(g.node("pc-actions")), /HP 90 · cattura — · Arco di scarto \/ Ping di telemetria/);
@@ -452,8 +452,8 @@ test("quantità generiche e completamenti legacy non sbloccano log o messaggio f
   }));
   g.start(); g.press("p");
   clickPcAction(g, "module:stasis");
-  assert.match(contentText(g.node("module-content")), /celle scoperte: 0\/9/);
-  assert.match(contentText(g.node("module-content")), /Dati frammentati/);
+  assert.match(contentText(g.node("module-content")), /celle 0\/9/);
+  assert.match(contentText(g.node("module-content")), /LOG SIGILLATO/);
   assert.doesNotMatch(contentText(g.node("module-content")), /LOG 01 ·/);
   g.press("z");
   clickPcAction(g, "core");
@@ -578,6 +578,103 @@ test("la mappa mostra i nodi inesplorati ma blocca waypoint e viaggio fino alla 
   assert.equal(discovered.saved().exploration.planet, "verdalia");
 });
 
+test("completamento planetario usa dati salvati, registra i cartelli e distingue fauna non catturabile", () => {
+  const allCells = Array.from({ length: 16 }, (_, index) => index);
+  const old = planetFixture("ruggine", "origine", {
+    player: { x: 860, y: 1130 }, creatures: ["varkhel"], team: []
+  });
+  old.relics = ["relic-core:ruggine"];
+  old.exploration.planetAreas.ruggine = allCells;
+  old.exploration.scans = ["ruggine"];
+  old.exploration.nodes.ruggine = 2;
+  const g = game(old);
+  g.start(); g.press("Enter"); clickPcAction(g, "hub:map");
+  clickPcAction(g, "map:universe:Origine"); clickPcAction(g, "map:system:origine");
+  clickPcAction(g, "map:sector:origine:1"); clickPcAction(g, "map:select:planet:ruggine");
+  assert.match(contentText(g.node("map-view")), /88%/);
+  assert.match(contentText(g.node("map-view")), /ESP\. 100% · CATTURA 100% · ATTIVITÀ 66%/);
+  g.press("Enter"); g.press("x"); g.press("z");
+  assert.deepEqual(g.saved().exploration.readSigns.ruggine, [0]);
+  const restored = game(null, g.shared); restored.start(); restored.press("Enter");
+  clickPcAction(restored, "hub:map"); clickPcAction(restored, "map:universe:Origine");
+  clickPcAction(restored, "map:system:origine"); clickPcAction(restored, "map:sector:origine:1");
+  clickPcAction(restored, "map:select:planet:ruggine");
+  assert.match(contentText(restored.node("map-view")), /100% ✓/);
+
+  const legacy = planetFixture("opalia", "specchio");
+  legacy.exploration.planetAreas.opalia = allCells;
+  legacy.exploration.scans = ["opalia"];
+  legacy.exploration.nodes.opalia = 2;
+  legacy.exploration.readSigns = { opalia: [0] };
+  legacy.relics = ["relic-core:opalia"];
+  const noFauna = game(legacy); noFauna.start(); noFauna.press("Enter");
+  clickPcAction(noFauna, "hub:map"); clickPcAction(noFauna, "map:universe:Specchio");
+  clickPcAction(noFauna, "map:system:specchio"); clickPcAction(noFauna, "map:sector:specchio:1");
+  clickPcAction(noFauna, "map:select:planet:opalia");
+  assert.match(contentText(noFauna.node("map-view")), /CATTURA N\/A/);
+  assert.match(contentText(noFauna.node("map-view")), /100% ✓/);
+});
+
+test("Nyxie compare sempre nell'Atlante senza contare come fauna incontrata", () => {
+  const g = game(fixture("space", 800, 1000));
+  g.start(); g.press("l");
+  assert.match(g.node("dialog-title").textContent, /0\/14/);
+  clickPcAction(g, "atlas:nyxie_0");
+  assert.match(g.node("dialog-text").textContent, /nyxie_0 · NON CATTURABILE · SLOT 1 FISSO/);
+  assert.match(g.node("dialog-text").textContent, /HP base: 90 · cattura: —/);
+  assert.match(g.node("dialog-text").textContent, /Arco di scarto/);
+  assert.match(g.node("dialog-text").textContent, /Portata cattura \+5/);
+});
+
+test("completamento totale raggiunge 100% solo con tutte le superfici e le attività", () => {
+  const cells = Array.from({ length: 16 }, (_, index) => index);
+  const names = ["verdalia", "ruggine", "lunarga", "cineria", "vetria", "talassa", "brina", "umbra", "ferrox", "sidera", "mirida", "nexia", "opalia", "silice", "orbis", "tenebra", "albedo", "caligo", "sutura", "esca"];
+  const systems = ["origine", "soglia", "specchio", "abisso"];
+  const sectors = systems.flatMap(id => [`${id}:1`, `${id}:2`]);
+  const bodyIds = sectors.flatMap((id, index) => [`${id}:satellite`, ...(index % 2 === 0 ? [`${id}:asteroide`] : [])]);
+  const active = ["nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum", "grumoth", "thessyr", "khepruun", "zalmyr", "veli", "troll"];
+  const initial = fixture("space", 800, 1000, { creatures: active, team: [], seen: active });
+  initial.relics = [...names.map(id => `relic-core:${id}`), "relic-troll", "relic-disc", "relic-seed"];
+  initial.exploration = {
+    system: "origine", planet: "verdalia", sector: "origine:1", body: null,
+    systems, sectors, planets: names, bodies: bodyIds, echoes: [], scans: names,
+    nodes: Object.fromEntries(names.map(id => [id, 2])),
+    planetAreas: Object.fromEntries(names.map(id => [id, cells])),
+    spaceAreas: Object.fromEntries(systems.map(id => [id, cells])),
+    sectorAreas: Object.fromEntries(sectors.map(id => [id, cells])),
+    bodyAreas: Object.fromEntries(bodyIds.map(id => [id, cells])),
+    readSigns: Object.fromEntries(names.map(id => [id, id === "verdalia" ? [0, 1, 2, 3] : [0]])),
+    returnPosition: { x: 900, y: 1000 }, waypoint: null
+  };
+  const g = game(initial); g.start(); g.press("Enter"); clickPcAction(g, "hub:map");
+  assert.match(contentText(g.node("map-view")), /TOTALE 100% · ESPLORAZIONE 100%/);
+  assert.match(contentText(g.node("map-view")), /Origine 100% · pianeti 10\/10/);
+  assert.match(contentText(g.node("map-view")), /Specchio 100% · pianeti 10\/10/);
+});
+
+test("Core Bus seleziona materiale, inietta solo nello slot compatibile e B chiude l'inspector", () => {
+  const g = game(fixture("space", 800, 1000, { materials: { polymer: 2, metal: 0, crystal: 0, isotope: 0 } }));
+  g.start(); g.press("p");
+  clickPcAction(g, "cache:polymer");
+  assert.match(contentText(g.node("pc-actions")), /Stasi & Sintesi · 10 RESTANTI · INIETTA 2/);
+  g.press("z");
+  assert.equal(g.saved().materials.polymer, 0);
+  assert.equal(g.saved().blackBox.delivered.stasis, 2);
+  assert.equal(g.saved().blackBox.delivered.telemetry, 0);
+  g.press("x");
+  assert.doesNotMatch(contentText(g.node("pc-actions")), /Cos'è:/);
+  assert.equal(g.node("dialog").hidden, false);
+  clickPcAction(g, "cache:capsule");
+  assert.match(contentText(g.node("pc-actions")), /contenitore di stasi/);
+
+  const keyboard = game(fixture("space", 800, 1000, { materials: { polymer: 2, metal: 0, crystal: 0, isotope: 0 } }));
+  keyboard.start(); keyboard.press("p");
+  keyboard.press("ArrowRight"); keyboard.press("ArrowRight"); keyboard.press("ArrowRight");
+  assert.match(contentText(keyboard.node("pc-actions")), /Cos'è: fluido polimerico/);
+  keyboard.press("z"); keyboard.press("z");
+  assert.equal(keyboard.saved().blackBox.delivered.stasis, 2);
+});
+
 test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", () => {
   const g = game(planetFixture("albedo", "abisso", {
     player: { x: 1190, y: 1660 },
@@ -595,15 +692,16 @@ test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", ()
   assert.match(g.node("dialog-text").textContent, /entità gassosa/i);
   g.press("z");
   g.press("p");
-  assert.match(g.node("dialog-text").textContent, /velocità \+5%/i);
+  clickPcAction(g, "section:team");
+  assert.match(contentText(g.node("pc-actions")), /velocità \+5%/i);
 });
 
 test("la squadra è limitata a sei e le creature in più restano nell'hangar", () => {
   const roster = ["lume", "ronzio", "scoria", "cuspide", "veli", "marea", "ferrite", "troll"];
   const g = game(fixture("space", 800, 1000, { creatures: roster, team: roster.slice(0, 6) }));
   g.start(); g.press("p");
-  assert.match(g.node("dialog-text").textContent, /Hangar: 3 creature/);
   clickPcAction(g, "section:team");
+  assert.match(contentText(g.node("pc-actions")), /HANGAR 3/);
   clickPcAction(g, "team:lume");
   clickPcAction(g, "team:ferrite");
   assert.equal(g.saved().team.length, 6);
@@ -621,14 +719,15 @@ test("l'albero del PC applica prerequisiti e costi delle rimappature", () => {
   assert.equal(findAction(g, "upgrade:phase").disabled, true);
   clickPcAction(g, "upgrade:phase");
   assert.deepEqual(g.saved().upgrades, []);
-  g.press("z"); clickPcAction(g, "module:telemetry");
+  g.press("x"); clickPcAction(g, "module:telemetry");
   clickPcAction(g, "upgrade:vector");
-  g.press("z"); clickPcAction(g, "module:optics");
+  g.press("x"); clickPcAction(g, "module:optics");
   clickPcAction(g, "upgrade:phase");
   clickPcAction(g, "upgrade:causal");
   assert.deepEqual(g.saved().upgrades, ["vector", "phase", "causal"]);
   assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
-  assert.match(g.node("dialog-text").textContent, /portata cattura \+30/i);
+  clickPcAction(g, "section:team");
+  assert.match(contentText(g.node("pc-actions")), /Portata cattura \+5/i);
 });
 
 test("nodi e cavi riflettono il salvataggio e il pannello si chiude senza uscire dal PC", () => {
@@ -651,6 +750,8 @@ test("nodi e cavi riflettono il salvataggio e il pannello si chiude senza uscire
   g.node("module-backdrop").listeners.get("click")({ target: g.node("module-backdrop") });
   assert.equal(g.node("module-backdrop").hidden, true);
   assert.equal(g.node("dialog").hidden, false);
+  g.press("z");
+  assert.equal(g.saved().blackBox.delivered.stasis, 0);
   clickPcAction(g, "module:telemetry");
   assert.match(contentText(g.node("module-content")), /9\/9 · MODULO DECIFRATO/);
   assert.match(contentText(g.node("module-content")), /LOG 02/);
@@ -665,10 +766,13 @@ test("l'atlante mostra le sagome incognite e rivela solo le creature incontrate,
   const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
   g.start(); g.press("l");
   const entries = g.node("pc-actions").children.filter(node => node.dataset.pcAction?.startsWith("atlas:"));
-  assert.equal(entries.length, 14);
-  assert.ok(entries.every(node => node.disabled && node.innerHTML.includes("???")));
-  assert.ok(entries.every(node => !node.innerHTML.includes("Nàkrion")));
-  assert.ok(entries.every(node => !node.innerHTML.includes("assets/creatures/")));
+  assert.equal(entries.length, 15);
+  const companion = entries.find(node => node.dataset.pcAction === "atlas:nyxie_0");
+  assert.equal(companion.disabled, false);
+  const wild = entries.filter(node => node !== companion);
+  assert.ok(wild.every(node => node.disabled && node.innerHTML.includes("???")));
+  assert.ok(wild.every(node => !node.innerHTML.includes("Nàkrion")));
+  assert.ok(wild.every(node => !node.innerHTML.includes("assets/creatures/")));
   g.press("l"); g.press("z");
   assert.deepEqual(g.saved().seen, ["nakrion"]);
   battleAction(g, "flee");
@@ -1026,5 +1130,5 @@ test("scatola nera e albero sono raggiungibili dal PC", () => {
   assert.ok(findAction(g, "upgrade:vector"));
   assert.match(contentText(g.node("module-content")), /Frammenti di scafo/);
   g.press("z"); clickPcAction(g, "module:optics");
-  assert.match(contentText(g.node("module-content")), /Rarità: raro/);
+  assert.match(contentText(g.node("module-content")), /· raro ·/);
 });

@@ -201,7 +201,7 @@
   }
   if (typeof Image !== "undefined") {
     const image = new Image();
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(silhouetteSvg(nyxie))}`;
+    image.src = "assets/creatures/nyxie.svg";
     creatureImages.set(NYXIE_ID, image);
   }
   const MAX_TEAM = 6;
@@ -241,6 +241,7 @@
   const noticeQueue = [];
   let bullets = [], particles = [], battle = null, pcSection = "board", selectedModule = null;
   let mapPath = { universe: null, system: null, sector: null, selected: null, focus: 0, focusId: null }, mapNodeButtons = [], battleActionButtons = [], battleActionIndex = 0, captureConfirmPending = false, resetPending = false, minimapCompact = false;
+  let selectedMaterial = null, workstationButtons = [], workstationIndex = 0;
   let introIndex = -1, battleView = false, lastBattleMessage = "", audioContext = null, audioFailed = false;
 
   const pcActions = document.getElementById("pc-actions");
@@ -374,6 +375,15 @@
     journey = save.exploration;
   }
   const route = save.exploration;
+  if (route.readSigns === undefined) { route.readSigns = {}; dirty = true; }
+  if (!route.readSigns || typeof route.readSigns !== "object" || Array.isArray(route.readSigns) ||
+      !Object.entries(route.readSigns).every(([id, signs]) =>
+        planetById.has(id) && Array.isArray(signs) && new Set(signs).size === signs.length &&
+        signs.every(index => Number.isInteger(index) && index >= 0 && index < (id === "verdalia" ? planetSigns.length : 1)))) {
+    storageAvailable = false;
+    warning("Salvataggio non disponibile: dati dei cartelli non validi.");
+    route.readSigns = {};
+  }
   if (route.waypoint !== null && (!route.waypoint || typeof route.waypoint.label !== "string" ||
       !sectorById.has(route.waypoint.sector) || !Number.isFinite(route.waypoint.x) || route.waypoint.x < 0 || route.waypoint.x > SIZE ||
       !Number.isFinite(route.waypoint.y) || route.waypoint.y < 0 || route.waypoint.y > SIZE)) {
@@ -425,10 +435,10 @@
       x: 860, y: 1130, title: `Terminale · ${bodyById.get(route.body).name}`,
       text: `${survey}\n\nSuperficie priva di biosfera: recupero di rottami e materiali comuni autorizzato.\n\nUna pietra senza opinioni. Finalmente compagnia decente.`
     }];
-    if (route.planet === "verdalia") return planetSigns.map(sign => ({ ...sign, text: `${survey}\n\n${sign.text}` }));
+    if (route.planet === "verdalia") return planetSigns.map((sign, index) => ({ ...sign, signIndex: index, text: `${survey}\n\n${sign.text}` }));
     const planet = planetById.get(route.planet);
     return [{
-      x: 860, y: 1130, title: `Terminale · ${planet.name}`,
+      x: 860, y: 1130, signIndex: 0, title: `Terminale · ${planet.name}`,
       text: `${survey}\n\nAmbiente ${planet.environment}. ${extraction[planet.environment][0]} Il deposito contiene dati e reliquie rare.\n\nLa geologia non mente. Nasconde solo tutto sotto una montagna di merda.`
     }];
   }
@@ -558,7 +568,7 @@
     if (newCell && state === "playing" && !dialogOpen) flashCompact(`${areaName()} · ${areaSurveySummary()}`);
   }
   function showNotice(text, duration = 3.5) {
-    notice.classList.remove("notice-compact");
+    notice.classList.remove("notice-compact", "notice-nyxie");
     notice.textContent = text; notice.hidden = false; noticeUntil = elapsed + duration;
   }
   function flash(text) { noticeQueue.length = 0; showNotice(text); }
@@ -578,7 +588,9 @@
     const reactions = dialogue.contextualReactions || {};
     const lines = reactions[context] || reactions.strano || reactions.default;
     const line = Array.isArray(lines) ? lines[Math.floor(Math.random() * lines.length)] : lines;
-    flashCompact(typeof line === "string" ? line : "Nyxie inclina l'antenna. La telemetria, per una volta, non mente.");
+    noticeQueue.length = 0;
+    showNotice(typeof line === "string" ? line : "Nyxie inclina l'antenna. La telemetria, per una volta, non mente.", 6);
+    notice.classList.add("notice-nyxie");
   }
   function followNyxie(dt) {
     const targetX = save.player.x - save.heading.x * 38;
@@ -796,18 +808,67 @@
   }
   function planetStatus(planet) {
     if (!journey.planets.includes(planet.id)) return "inesplorato";
-    return new Set(journey.planetAreas[planet.id] || []).size === 16 && journey.scans.includes(planet.id) &&
-      journey.nodes[planet.id] === 2 && save.relics.includes(`relic-core:${planet.id}`) && save.seen.includes(planet.creature) ? "completato" : "parziale";
+    return planetCompletion(planet.id).total === 1 ? "completato" : "parziale";
+  }
+  const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const percentage = value => value >= 1 ? 100 : Math.floor(value * 100);
+  function planetCompletion(id) {
+    const planet = planetById.get(id);
+    const exploration = new Set(journey.planetAreas[id] || []).size / 16;
+    const capture = activeCreatureIds.has(planet.creature) ? (save.creatures.includes(planet.creature) ? 1 : 0) : null;
+    const signs = id === "verdalia" ? planetSigns.length : 1;
+    const read = (route.readSigns[id] || []).length;
+    const extraRelics = id === "verdalia" ? relics : [];
+    const completed = read + Number(journey.scans.includes(id)) +
+      Number(journey.nodes[id] === 2 && save.relics.includes(`relic-core:${id}`)) +
+      extraRelics.filter(relic => save.relics.includes(relic.id)).length;
+    const activities = completed / (signs + 2 + extraRelics.length);
+    return { exploration, capture, activities, total: mean([exploration, activities, ...(capture === null ? [] : [capture])]) };
+  }
+  function bodyCompletion(body) { return new Set(route.bodyAreas[body.id] || []).size / 16; }
+  function sectorCompletion(sector) {
+    return mean([new Set(route.sectorAreas[sector.id] || []).size / 16,
+      ...planets.filter(planet => planet.sector === sector.id).map(planet => planetCompletion(planet.id).total),
+      ...bodies.filter(body => body.sector === sector.id).map(bodyCompletion)]);
+  }
+  function systemCompletion(system) { return mean(sectors.filter(sector => sector.system === system.id).map(sectorCompletion)); }
+  function universeCompletion(name) { return mean(systems.filter(system => system.universe === name).map(systemCompletion)); }
+  function mapCompletion(kind, item) {
+    if (kind === "planet") return planetCompletion(item.id).total;
+    if (kind === "body") return bodyCompletion(item);
+    if (kind === "sector") return sectorCompletion(item);
+    if (kind === "system") return systemCompletion(item);
+    return universeCompletion(item.name);
+  }
+  function mapDetails(kind, item) {
+    if (kind === "planet") return planetCompletion(item.id);
+    if (kind === "body") return { exploration: bodyCompletion(item), capture: null, activities: null };
+    const members = kind === "sector" ? planets.filter(planet => planet.sector === item.id)
+      : kind === "system" ? planets.filter(planet => planet.system === item.id)
+      : planets.filter(planet => systemById.get(planet.system).universe === item.name);
+    const details = members.map(planet => planetCompletion(planet.id));
+    const captures = details.map(detail => detail.capture).filter(value => value !== null);
+    const relevantSectors = kind === "sector" ? [item] : sectors.filter(sector =>
+      kind === "system" ? sector.system === item.id : systemById.get(sector.system).universe === item.name);
+    const relevantBodies = bodies.filter(body => relevantSectors.some(sector => sector.id === body.sector));
+    return {
+      exploration: mean([...relevantSectors.map(sector => new Set(route.sectorAreas[sector.id] || []).size / 16),
+        ...details.map(detail => detail.exploration), ...relevantBodies.map(bodyCompletion)]),
+      capture: captures.length ? mean(captures) : null,
+      activities: mean(details.map(detail => detail.activities))
+    };
+  }
+  function globalExploration() {
+    return mean([...sectors.map(sector => new Set(route.sectorAreas[sector.id] || []).size / 16),
+      ...planets.map(planet => planetCompletion(planet.id).exploration), ...bodies.map(bodyCompletion)]);
   }
   function bodyStatus(body) {
     if (!route.bodies.includes(body.id)) return "inesplorato";
-    return new Set(route.bodyAreas[body.id] || []).size === 16 ? "completato" : "parziale";
+    return bodyCompletion(body) === 1 ? "completato" : "parziale";
   }
   function sectorStatus(sector) {
     if (!route.sectors.includes(sector.id)) return "inesplorato";
-    return new Set(route.sectorAreas[sector.id] || []).size === 16 && journey.echoes.includes(sector.system) &&
-      planets.filter(planet => planet.sector === sector.id).every(planet => planetStatus(planet) === "completato") &&
-      bodies.filter(body => body.sector === sector.id).every(body => bodyStatus(body) === "completato") ? "completato" : "parziale";
+    return sectorCompletion(sector) === 1 ? "completato" : "parziale";
   }
   function openMap() {
     mapPath = { universe: null, system: null, sector: null, selected: null, focus: 0, focusId: null };
@@ -870,6 +931,7 @@
     button.setAttribute("aria-label", `${kind} ${item.name}, ${status}${routeActive ? ", rotta attiva" : ""}${status === "inesplorato" ? ", viaggio bloccato" : ""}`);
     button.append(pcElement("strong", "map-node-name", item.name),
       pcElement("span", "map-node-state", status === "inesplorato" ? "INESPLORATO" : status.toUpperCase()));
+    button.append(pcElement("span", "map-node-percent", `${percentage(mapCompletion(kind, item))}%${mapCompletion(kind, item) === 1 ? " ✓" : ""}`));
     if (kind === "planet") button.append(pcElement("small", "map-node-meta", item.environment));
     if (kind === "body") button.append(pcElement("small", "map-node-meta", item.type));
     return button;
@@ -953,11 +1015,21 @@
       mapPath.sector && sectorById.get(mapPath.sector).name].filter(Boolean).join(" / ");
     const crumbs = pcElement("div", "map-breadcrumbs", path);
     const description = pcElement("p", "map-description", "Cerchi gialli: esplorati o parziali. Cerchi scuri: inesplorati; puoi consultarli, non usarli per viaggiare. Frecce selezionano, A apre, B torna indietro.");
-    const children = [crumbs, title, network, description];
+    const total = mean(["Origine", "Specchio"].map(universeCompletion));
+    const summary = pcElement("div", "map-summary", `TOTALE ${percentage(total)}% · ESPLORAZIONE ${percentage(globalExploration())}%\n${["Origine", "Specchio"].map(name => {
+      const members = planets.filter(planet => systemById.get(planet.system).universe === name);
+      return `${name} ${percentage(universeCompletion(name))}% · pianeti ${members.filter(planet => planetCompletion(planet.id).total === 1).length}/${members.length}`;
+    }).join(" | ")}`);
+    const children = [crumbs, summary, title, network, description];
     if (mapPath.selected) {
       const target = mapPath.selected;
       const targetSector = target.sector && sectorById.get(target.sector);
       children.push(pcElement("p", "map-selection", `${target.label} · ${target.status} · ${targetSector ? targetSector.name : "nessuna rotta scoperta"}`));
+      const selectedItem = target.kind === "universe" ? { name: target.id } :
+        target.kind === "system" ? systemById.get(target.id) : target.kind === "sector" ? sectorById.get(target.id) :
+        target.kind === "planet" ? planetById.get(target.id) : bodyById.get(target.id);
+      const detail = mapDetails(target.kind, selectedItem);
+      children.push(pcElement("p", "map-selection", `ESP. ${percentage(detail.exploration)}% · CATTURA ${detail.capture === null ? "N/A" : `${percentage(detail.capture)}%`} · ATTIVITÀ ${detail.activities === null ? "N/A" : `${percentage(detail.activities)}%`}`));
       children.push(pcButton(`IMPOSTA ROTTA · ${target.label}`, "map:waypoint", target.status === "inesplorato" || !targetSector));
       children.push(pcButton(`VIAGGIA ORA · ${target.label}`, "map:travel", target.status === "inesplorato" || !targetSector));
     }
@@ -1028,8 +1100,34 @@
     return element;
   }
   function closeModule() {
+    const wasOpen = selectedModule !== null;
     selectedModule = null;
     moduleBackdrop.hidden = true;
+    if (wasOpen) { workstationIndex = 0; setWorkstationButtons(pcActions); }
+  }
+  function setWorkstationButtons(container) {
+    const collect = node => [node, ...Array.from(node.children || []).flatMap(collect)];
+    workstationButtons = collect(container).filter(node => node.dataset?.pcAction && !node.disabled);
+    workstationIndex = Math.min(workstationIndex, Math.max(0, workstationButtons.length - 1));
+    workstationButtons.forEach((button, index) => {
+      if (index === workstationIndex) button.classList.add("workstation-focus");
+      button.addEventListener("focus", () => { workstationIndex = index; });
+    });
+  }
+  function moveWorkstationFocus(direction) {
+    if (!workstationButtons.length) return;
+    workstationButtons[workstationIndex]?.classList.remove("workstation-focus");
+    workstationIndex = (workstationIndex + direction + workstationButtons.length) % workstationButtons.length;
+    let button = workstationButtons[workstationIndex];
+    const action = button.dataset.pcAction;
+    if (!selectedModule && action.startsWith("cache:") && selectedMaterial !== action.slice(6)) {
+      button.click();
+      workstationButtons[workstationIndex]?.classList.remove("workstation-focus");
+      workstationIndex = workstationButtons.findIndex(entry => entry.dataset.pcAction === action);
+      button = workstationButtons[workstationIndex];
+    }
+    button.classList.add("workstation-focus");
+    button.focus?.();
   }
   function researchDiagram(module) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -1076,14 +1174,14 @@
     const content = [];
     if (!module) {
       document.getElementById("module-title").textContent = "Scatola Nera";
-      content.push(pcElement("p", "module-copy", `Ricerca contestuale: ${repaired.length}/${blackBoxModules.length} macro-moduli. Le quattro materie prime non sono una chiave universale; servono scansioni, reperti e osservazioni biologiche.`));
+      content.push(pcElement("p", "module-copy", `RICERCA · ${repaired.length}/${blackBoxModules.length} MODULI`));
       for (const entry of blackBoxModules) {
         const cells = save.blackBox.cells[entry.id].filter(Boolean).length;
         content.push(pcElement("p", "module-copy", `${entry.name} · ${cells}/9 settori informativi${save.blackBox.legacyRepaired.includes(entry.id) ? " · vecchio completamento archiviato, non decifrato" : ""}`));
       }
       const logs = blackBoxModules.filter(entry => repaired.includes(entry.id));
       content.push(pcElement("h4", "", "LOG SBLOCCATI"));
-      if (!logs.length) content.push(pcElement("p", "module-copy", "Nessun log ripristinato. La scatola nera tace, con la grazia di un cadavere."));
+      if (!logs.length) content.push(pcElement("p", "module-copy", "NESSUN LOG DECIFRATO"));
       for (const entry of logs) content.push(pcElement("p", "module-log", entry.log));
       if (finalResearchComplete()) {
         content.push(pcElement("h4", "", "MESSAGGIO FINALE"));
@@ -1091,7 +1189,7 @@
       } else {
         const snapshot = researchSnapshot();
         content.push(pcElement("h4", "", "RICERCA COSMOLOGICA"));
-        content.push(pcElement("p", "module-copy", `Settori ${route.sectors.length}/${sectors.length} · pianeti ${journey.planets.length}/${planets.length} · scansioni ${journey.scans.length}/${planets.length} · depositi estratti ${snapshot.completeNodes}/${planets.length} · reperti ${snapshot.planetaryRelics}/${planets.length} · Atlante ${snapshot.activeSeen}/${atlasRoster.length} · catture ${snapshot.activeCaptured}/8.`));
+        content.push(pcElement("p", "module-copy", `SET ${route.sectors.length}/${sectors.length} · PIANETI ${journey.planets.length}/${planets.length} · SCAN ${journey.scans.length}/${planets.length} · NODI ${snapshot.completeNodes}/${planets.length} · REPERTI ${snapshot.planetaryRelics}/${planets.length} · ATLANTE ${snapshot.activeSeen}/${atlasRoster.length} · CATTURE ${snapshot.activeCaptured}/8`));
       }
     } else {
       const material = materialTypes[module.material];
@@ -1100,8 +1198,7 @@
       const delivered = save.blackBox.delivered[module.id];
       document.getElementById("module-title").textContent = module.name;
       content.push(pcElement("p", "module-category", material.category));
-      content.push(pcElement("p", "module-copy", `${material.name} · ${material.lore}.\nRarità: ${material.rarity} · disponibili: ${save.materials[module.material]} · consegnati al modulo: ${delivered}/10 · celle scoperte: ${cells.filter(Boolean).length}/9`));
-      content.push(pcElement("p", "module-reaction", `PILOTA · «${material.reaction}»`));
+      content.push(pcElement("p", "module-copy", `${material.name} · ${material.rarity} · disponibili ${save.materials[module.material]} · consegnati al modulo: ${delivered}/10 · celle ${cells.filter(Boolean).length}/9`));
       const meter = pcElement("div", "module-meter");
       meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", `Ricerca ${module.name}`);
       meter.setAttribute("aria-valuemin", "0"); meter.setAttribute("aria-valuemax", "9"); meter.setAttribute("aria-valuenow", String(cells.filter(Boolean).length));
@@ -1114,7 +1211,7 @@
       const scanProgress = Object.entries(module.scan).map(([environment, count]) => `${snapshot.scannedEnvironments.filter(item => item === environment).length}/${count} ${environment}`).join(" · ");
       content.push(pcElement("p", "module-copy", `Componenti: scansioni ${scanProgress} · estrazioni ${snapshot.completeNodes}/${module.nodes} · reliquie ${snapshot.planetaryRelics}/${module.relics} · Atlante ${snapshot.activeSeen}/${module.seen} · catture ${snapshot.activeCaptured}/${module.captures}.`));
       content.push(pcElement("h4", "", "LOG DEL MODULO"));
-      content.push(pcElement("p", "module-log", complete ? module.log : "Dati frammentati. Il diagramma resta disturbato e il log è sigillato finché tutte le nove celle non coincidono."));
+      content.push(pcElement("p", "module-log", complete ? module.log : "LOG SIGILLATO · COMPLETA LE 9 CELLE"));
       const upgrades = shipUpgrades.filter(upgrade => Object.prototype.hasOwnProperty.call(upgrade.cost, module.material));
       if (upgrades.length) content.push(pcElement("h4", "", "RIMAPPATURA · POTENZIAMENTI"));
       for (const upgrade of upgrades) {
@@ -1128,6 +1225,7 @@
     }
     moduleContent.replaceChildren(...content);
     moduleBackdrop.hidden = false;
+    workstationIndex = 0; setWorkstationButtons(moduleContent);
   }
   function renderBoard() {
     const board = pcElement("div", "pc-board");
@@ -1151,11 +1249,11 @@
     blackBoxModules.forEach((module, index) => {
       const complete = save.blackBox.repaired.includes(module.id);
       const revealed = save.blackBox.cells[module.id].filter(Boolean).length;
-      const button = pcButton("", `module:${module.id}`);
-      button.className = `pc-node node-${module.id}${complete ? " is-active" : ""}`;
+      const compatible = selectedMaterial === module.material;
+      const button = pcButton("", compatible ? `slot:${module.id}` : `module:${module.id}`);
+      button.className = `pc-node node-${module.id}${complete ? " is-active" : ""}${compatible ? " is-compatible" : ""}`;
       button.append(pcElement("span", "node-icon", symbols[index]), pcElement("strong", "", module.name),
-        pcElement("small", "node-category", materialTypes[module.material].category),
-        pcElement("small", "", `${revealed}/9 CELLE${complete ? " · DECIFRATO" : " · IN RICERCA"}`));
+        pcElement("small", "", `${save.blackBox.delivered[module.id]}/10 · ${revealed}/9${complete ? " · OK" : ""}`));
       board.append(button);
     });
     const core = pcButton("", "core"); core.className = "pc-core";
@@ -1165,26 +1263,67 @@
   }
   function renderPc() {
     pcActions.className = "pc-actions pc-surface";
-    document.getElementById("dialog-text").textContent = pcText();
+    document.getElementById("dialog-text").textContent = "";
     const nav = pcElement("div", "pc-nav");
     nav.append(pcButton("SCATOLA NERA", "section:board"), pcButton("SQUADRA / HANGAR", "section:team"), pcButton("ATLANTE", "atlas"));
     const craft = pcButton(`CAPSULE ${save.capsules} · FABBRICA (1 BIO + 1 METALLO)`, "craft", !canAfford({ polymer: 1, metal: 1 }));
     craft.className = "pc-action pc-craft";
-    const content = [nav, craft];
-    if (pcSection === "board") content.push(renderBoard());
+    const content = [nav];
+    if (pcSection === "board") {
+      const sources = {
+        polymer: "Verdalia · Talassa · nodi · COMUNE",
+        metal: "Spazio · Ferrox · relitti · COMUNE",
+        crystal: "Lunarga · Vetria · nodi · RARO",
+        isotope: "Sidera · Umbra · nodi · RARO"
+      };
+      const caches = pcElement("div", "resource-caches");
+      const icons = { polymer: "◉", metal: "⬡", crystal: "◇", isotope: "✦" };
+      for (const [id, material] of Object.entries(materialTypes)) {
+        const button = pcButton("", `cache:${id}`);
+        button.className = `resource-cache${selectedMaterial === id ? " is-selected" : ""}`;
+        button.append(pcElement("strong", "", `${icons[id]} ${material.category} · ${save.materials[id]}`),
+          pcElement("small", "", sources[id]));
+        caches.append(button);
+      }
+      content.push(caches);
+      if (selectedMaterial === "capsule") {
+        const inspector = pcElement("div", "material-inspector");
+        inspector.append(pcElement("strong", "", `⬡ CAPSULA · DISPOSITIVO · ${save.capsules} · FABBRICATO`),
+          pcElement("span", "", "Cos'è: contenitore di stasi portatile."),
+          pcElement("span", "", "Uso: cattura in combattimento."),
+          pcButton("FABBRICA · 1 BIO + 1 METALLO", "craft", !canAfford({ polymer: 1, metal: 1 })));
+        content.push(inspector);
+      } else if (selectedMaterial) {
+        const material = materialTypes[selectedMaterial];
+        const module = blackBoxModules.find(entry => entry.material === selectedMaterial);
+        const delivered = save.blackBox.delivered[module.id];
+        const next = [2, 4, 6, 10].find(total => total > delivered);
+        const amount = next === undefined ? 0 : next - delivered;
+        const inspector = pcElement("div", "material-inspector");
+        inspector.append(pcElement("strong", "", `${icons[selectedMaterial]} ${material.name} · ${material.category} · ${save.materials[selectedMaterial]} · ${material.rarity.toUpperCase()}`),
+          pcElement("span", "", `Cos'è: ${material.lore}.`),
+          pcElement("span", "", `Uso: ${module.name}${["polymer", "metal"].includes(selectedMaterial) ? " / Fabbrica capsule" : ""}.`),
+          pcButton(`${module.name} · ${10 - delivered} RESTANTI · INIETTA ${amount}`, `slot:${module.id}`, !amount || save.materials[selectedMaterial] < amount),
+          ...(["polymer", "metal"].includes(selectedMaterial) ? [pcButton(`FABBRICA · 1 BIO + 1 METALLO · ${save.capsules}`, "craft", !canAfford({ polymer: 1, metal: 1 }))] : []));
+        content.push(inspector);
+      }
+      content.push(renderBoard(), pcButton(`⬡ CAPSULA · ${save.capsules} · ISPEZIONA`, "cache:capsule"), craft);
+    }
     else {
-      content.push(pcElement("p", "pc-team-heading", "SQUADRA ATTIVA / HANGAR"));
+      content.push(craft);
+      content.push(pcElement("p", "pc-team-heading", `SQUADRA ${save.team.length}/${MAX_TEAM} · HANGAR ${save.creatures.filter(id => !save.team.includes(id)).length}`));
       content.push(pcElement("p", "companion-profile", `${nyxie.role} · HP ${nyxie.hp} · cattura — · ${nyxie.move} / ${nyxie.secondary} · ${nyxie.weakness}`));
       content.push(pcButton(`SLOT 1 · NYXIE · ${nyxie.bonusText}`, `team:${NYXIE_ID}`, true));
       for (const id of save.creatures) {
         if (id === NYXIE_ID) continue;
         const active = save.team.includes(id);
         const creature = creatureById.get(id);
-        content.push(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name}`, `team:${id}`, !!battle || (!active && save.team.length >= MAX_TEAM)));
+        content.push(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name} · ${creature.bonusText}`, `team:${id}`, !!battle || (!active && save.team.length >= MAX_TEAM)));
       }
       if (battle) content.push(pcElement("p", "pc-team-heading", "Squadra bloccata durante lo scontro."));
     }
     pcActions.replaceChildren(...content);
+    setWorkstationButtons(pcActions);
     if (selectedModule) renderModule();
   }
   function openPc(section = "board") {
@@ -1279,6 +1418,34 @@
     }
     if (action === "atlas") { openAtlas(); return; }
     if (action === "pc") { openPc(); return; }
+    if (action.startsWith("cache:")) {
+      const id = action.slice(6);
+      if (id === "capsule") {
+        selectedMaterial = id; workstationIndex = 0; renderPc();
+        const index = workstationButtons.findIndex(button => button.dataset.pcAction === "craft");
+        if (index >= 0) { workstationButtons[workstationIndex]?.classList.remove("workstation-focus"); workstationIndex = index; workstationButtons[index].classList.add("workstation-focus"); }
+      }
+      else if (materialTypes[id]) {
+        selectedMaterial = id; workstationIndex = 0; renderPc();
+        const module = blackBoxModules.find(entry => entry.material === id);
+        const index = workstationButtons.findIndex(button => button.dataset.pcAction === `slot:${module.id}`);
+        if (index >= 0) { workstationButtons[workstationIndex]?.classList.remove("workstation-focus"); workstationIndex = index; workstationButtons[index].classList.add("workstation-focus"); }
+      }
+      return;
+    }
+    if (action.startsWith("slot:")) {
+      const module = blackBoxModules.find(entry => entry.id === action.slice(5));
+      if (!module || module.material !== selectedMaterial) { flashCompact("SLOT NON COMPATIBILE"); return; }
+      const delivered = save.blackBox.delivered[module.id];
+      const next = [2, 4, 6, 10].find(total => total > delivered);
+      const amount = next === undefined ? 0 : next - delivered;
+      if (!amount || save.materials[module.material] < amount) { flashCompact("MATERIALI INSUFFICIENTI O SLOT COMPLETO"); return; }
+      save.materials[module.material] -= amount;
+      save.blackBox.delivered[module.id] += amount;
+      dirty = true; refreshBlackBoxProgress(); persist(); sound(660); renderPc();
+      flashCompact(`${module.name.toUpperCase()} · +${amount} · ${save.blackBox.delivered[module.id]}/10`);
+      return;
+    }
     if (action.startsWith("section:")) { closeModule(); pcSection = action.slice(8); renderPc(); return; }
     if (action === "core" || action.startsWith("module:")) {
       selectedModule = action === "core" ? "core" : action.slice(7); renderModule(); return;
@@ -1311,7 +1478,7 @@
   }
   function creatureArt(creature, seen) {
     const image = creatureImages.get(creature.id);
-    if (image && activeCreatureIds.has(creature.id) && seen) {
+    if (image && (activeCreatureIds.has(creature.id) || creature.id === NYXIE_ID) && seen) {
       return `<img class="creature-art" src="${image.src}" alt="${seen ? creature.name : "Creatura sconosciuta"}" loading="eager">`;
     }
     return `<svg viewBox="0 0 72 72" aria-hidden="true" class="creature-art ${seen ? "" : "unknown"}" style="color:${seen ? creature.color : "#29404a"}">${creatureShape(creature, seen)}</svg>`;
@@ -1332,6 +1499,11 @@
     document.getElementById("dialog-title").textContent = `Atlante · ${activeSeen}/${atlasRoster.length}`;
     document.getElementById("dialog-text").textContent = `${activeSeen}/${atlasRoster.length} creature attive incontrate.${archivedSeen ? ` ${archivedSeen} specie archiviate conservate dal vecchio salvataggio.` : ""} Le ombre restano incognite fino all'incontro.`;
     const buttons = [pcButton("TORNA AL PC", "pc")];
+    const companion = pcButton("", `atlas:${NYXIE_ID}`);
+    companion.className = "atlas-entry";
+    companion.innerHTML = `${creatureArt(nyxie, true)}<span>000 · Nyxie · COMPAGNA</span>`;
+    companion.setAttribute("aria-label", "Scheda Nyxie, compagna fissa");
+    buttons.push(companion);
     for (const creature of entries) {
       const seen = save.seen.includes(creature.id);
       const button = pcButton("", `atlas:${creature.id}`, !seen);
@@ -1345,11 +1517,13 @@
   }
   function showAtlasEntry(id) {
     const creature = creatureById.get(id);
-    if (!creature || !creature.art || !save.seen.includes(id)) return;
+    if (!creature || !creature.art || (id !== NYXIE_ID && !save.seen.includes(id))) return;
     resetDialogScroll();
     document.getElementById("dialog-title").textContent = creature.name;
     const location = save.creatures.includes(id) ? (save.team.includes(id) ? "Squadra attiva" : "Hangar") : "Incontrata";
-    document.getElementById("dialog-text").textContent = `${location} · ${creature.habitat}\n${creature.form}\n\nRuolo: ${creature.role}\nHP base: ${creature.hp} · cattura: 1–${creature.threshold} HP\nMossa firma: ${creature.move}\nMossa secondaria: ${creature.secondary}\nDebolezza: ${creature.weakness}\nBonus attivo: ${creature.bonusText}\n\nATLANTE · ${creature.lore}\n\n«${creature.reaction}»`;
+    document.getElementById("dialog-text").textContent = id === NYXIE_ID
+      ? `ID: ${NYXIE_ID} · NON CATTURABILE · SLOT 1 FISSO\n${creature.form}\n\nRuolo: ${creature.role}\nHP base: ${creature.hp} · cattura: —\nMossa firma: ${creature.move}\nMossa secondaria: ${creature.secondary}\nDebolezza: ${creature.weakness}\nBonus passivo: ${creature.bonusText}\n\n${creature.lore}\n«${creature.reaction}»`
+      : `${location} · ${creature.habitat}\n${creature.form}\n\nRuolo: ${creature.role}\nHP base: ${creature.hp} · cattura: 1–${creature.threshold} HP\nMossa firma: ${creature.move}\nMossa secondaria: ${creature.secondary}\nDebolezza: ${creature.weakness}\nBonus attivo: ${creature.bonusText}\n\nATLANTE · ${creature.lore}\n\n«${creature.reaction}»`;
     pcActions.className = "pc-actions";
     const portrait = document.createElement("div");
     portrait.className = "atlas-portrait"; portrait.innerHTML = creatureArt(creature, true);
@@ -1575,7 +1749,7 @@
   function act() {
     if (dialogOpen) {
       if (introIndex >= 0) performPcAction("intro:next");
-      else if (selectedModule) closeModule();
+      else if (dialog.className.includes("pc-mode")) workstationButtons[workstationIndex]?.click();
       else if (dialog.className.includes("map-mode")) activateMapFocus();
       else if (battleView) activateBattleFocus();
       else closeDialog();
@@ -1592,8 +1766,12 @@
     burst(item.x, item.y, "#80e8d2");
     if (item.kind === "resource") { collectResource(item); return; }
     if (item.kind === "sign") {
+      if (save.world === "planet" && Number.isInteger(item.signIndex)) {
+        const read = route.readSigns[journey.planet] ||= [];
+        if (!read.includes(item.signIndex)) { read.push(item.signIndex); dirty = true; persist(); }
+      }
       pendingAction = "read-sign"; signDialogOpen = true; signInputLockUntil = elapsed + .18;
-      openDialog("CARTELLO", item.title, `${areaSurveySummary()}\n\n${item.text}`);
+      openDialog("CARTELLO", item.title, item.text);
       return;
     }
     if (item.kind === "sector") {
@@ -1720,8 +1898,9 @@
       return;
     }
     if (!dialogOpen) return;
-    if (selectedModule) { closeModule(); return; }
+    if (selectedModule) { closeModule(); renderPc(); return; }
     if (dialog.className.includes("map-mode")) { mapGoBack(); return; }
+    if (dialog.className.includes("pc-mode") && selectedMaterial) { selectedMaterial = null; workstationIndex = 0; renderPc(); return; }
     if (dialog.className.includes("pc-mode") && pcSection !== "board") {
       pcSection = "board"; renderPc(); return;
     }
@@ -1777,6 +1956,9 @@
     }
     if (dialogOpen && battleView && ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"].includes(event.key)) {
       event.preventDefault(); moveBattleFocus(event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1); return;
+    }
+    if (dialogOpen && dialog.className.includes("pc-mode") && ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"].includes(event.key)) {
+      event.preventDefault(); moveWorkstationFocus(event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1); return;
     }
     const control = keyMap[event.key] || keyMap[event.key.toLowerCase()]; if (!control) return;
     event.preventDefault(); if (!activeKeys.has(event.key)) { activeKeys.add(event.key); acquire(control, keys); }
@@ -2047,7 +2229,8 @@
       for (const planet of currentPlanets()) {
         circle(planet.x, planet.y, planet.radius, planet.color);
         circle(planet.x - 17, planet.y - 20, planet.radius * .2, "#fff5d144");
-        label(planet.name.toUpperCase(), planet.x, planet.y - planet.radius - 16, "#f5ffd2");
+        const completion = planetCompletion(planet.id).total;
+        label(`${planet.name.toUpperCase()} · ${percentage(completion)}%${completion === 1 ? " ✓" : ""}`, planet.x, planet.y - planet.radius - 16, "#f5ffd2");
       }
       for (const body of currentBodies()) {
         circle(body.x, body.y, body.radius, body.type === "satellite" ? "#8c9fa7" : "#a78370");
