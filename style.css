@@ -32,6 +32,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .map-player{position:absolute;width:7px;height:7px;border:1px solid #142b30;border-radius:50%;background:#ffe762;transform:translate(-50%,-50%);z-index:2}
 .legend-creature{color:#ff8bb5}.legend-resource{color:#53f578}.legend-relic{color:#dca7ff}.legend-planet{color:#52d7ff}.legend-player{color:#ffe762}
 .map-legend{max-width:180px;padding:4px 7px;border-radius:7px;background:#102e3bd9;color:#dbf5e8;font-size:8px;line-height:1.4;text-align:right}
+.map-marker.wormhole{background:#75e3ef}
+@keyframes sector-transition{from{opacity:.15}to{opacity:1}}
+.sector-transition{animation:sector-transition .6s ease-out}
 .dialog-card{touch-action:pan-y;overscroll-behavior:contain}
 .battle-mode .dialog-card{display:flex;flex-direction:column}
 .battle-mode #dialog-text{order:1}

@@ -15,10 +15,6 @@
     { x: 1530, y: 460, title: "Cintura delle Brutte Idee", text: "Campo di detriti in decadimento orbitale: le collisioni hanno compresso minerali e leghe in risorse recuperabili.\n\nL'entropia ci offre ferraglia. Per una volta, questa stronza è utile." },
     { x: 470, y: 1510, title: "Confine della Nebulosa", text: "Nebulosa a emissione diffusa: polveri ionizzate deformano la telemetria e cancellano ogni riferimento ontologico.\n\nL'universo è infinito e incomprensibile. Come il mio conto spese, ma con più stelle e meno bestemmie." }
   ];
-  const distantPlanets = [
-    { x: 1600, y: 460, radius: 65, color: "#e5aa83", name: "RUGGINE", text: "Mondo ferrico in lenta ossidazione: la crosta registra tempeste di polvere metallica e una pressione atmosferica letale.\n\nNon è ancora visitabile. Peccato: mi sarebbe piaciuto insultare da vicino quel pianeta di merda." },
-    { x: 430, y: 1530, radius: 60, color: "#a7a5e0", name: "LUNARGA", text: "Satellite di silicati ad alta riflettanza, privo di biosfera rilevabile; la sua superficie amplifica il rumore quantistico.\n\nNessuna vita, nessun rumore. Sembra il posto perfetto per una vacanza e per non rispondere a nessuno." }
-  ];
   const planetSigns = [
     { x: 860, y: 1130, title: "Verdalia · zona di atterraggio", text: "Biosfera temperata con flora fotoluminescente e depositi di silicati: le emissioni locali non risultano letali alla telemetria.\n\n«Non letali» non significa commestibili. Se quel muschio mi lecca, gli sparo in faccia." },
     { x: 420, y: 480, title: "Discarica Puzzolente", text: "Distretto di decomposizione entropica: i residui organici attraversano un ciclo di volatilizzazione metanogenica permanente.\n\nPiuttosto che attraversare questa fogna, mi siedo su un palo e giro l'universo col cartello in culo." },
@@ -95,6 +91,27 @@
   const roles = ["Disturbo", "Difensore", "Attaccante ricorrente", "Difensore", "Evasione", "Controllo", "Attaccante termico", "Supporto rapido", "Ostacolo biologico", "Controllo gravitazionale", "Manipolazione temporale", "Sabotatore"];
   atlasSpecies.forEach((creature, index) => { creature.secondary = secondaryMoves[index]; creature.role = roles[index]; });
   const atlasRoster = [...atlasSpecies, ...legacySpecies];
+  const systems = [
+    { id: "origine", name: "Rotta di Verdalia", universe: "Origine" },
+    { id: "soglia", name: "Soglia di Rame", universe: "Origine" },
+    { id: "specchio", name: "Sistema Specchio", universe: "Specchio" },
+    { id: "abisso", name: "Sistema Abisso", universe: "Specchio" }
+  ];
+  const planetNames = [
+    ["verdalia", "Verdalia"], ["ruggine", "Ruggine"], ["lunarga", "Lunarga"], ["cineria", "Cineria"], ["vetria", "Vetria"],
+    ["talassa", "Talassa"], ["brina", "Brina"], ["umbra", "Umbra"], ["ferrox", "Ferrox"], ["sidera", "Sidera"],
+    ["mirida", "Mirida"], ["nexia", "Nexia"], ["opalia", "Opalia"], ["silice", "Silice"], ["orbis", "Orbis"],
+    ["tenebra", "Tenebra"], ["albedo", "Albedo"], ["caligo", "Caligo"], ["sutura", "Sutura"], ["esca", "Esca"]
+  ];
+  const planetPositions = [{ x: 1080, y: 1000 }, { x: 1600, y: 460 }, { x: 430, y: 1530 }, { x: 350, y: 340 }, { x: 1600, y: 1550 }];
+  const planets = planetNames.map(([id, name], index) => ({
+    id, name, system: systems[Math.floor(index / 5)].id, ...planetPositions[index % 5],
+    radius: index % 5 === 0 ? 70 : 53, color: ["#6ec799", "#c48e76", "#9397c5", "#76a6a2", "#ac9a7c"][index % 5],
+    creature: atlasRoster[index].id
+  }));
+  const planetById = new Map(planets.map(planet => [planet.id, planet]));
+  const systemById = new Map(systems.map(system => [system.id, system]));
+  for (const planet of planets) atlasRoster.find(creature => creature.id === planet.creature).habitat = planet.name;
   creatureSpecies.push(...atlasSpecies);
   const creatureById = new Map(creatureSpecies.map(species => [species.id, species]));
   const creatures = creatureSpecies.map(species => ({ ...species, hp: species.hp || 80, maxHp: species.hp || 80 }));
@@ -126,7 +143,7 @@
         const x = col * CELL + 120 + ((row * 97 + col * 71 + i * 139) % 310);
         const y = row * CELL + 110 + ((row * 53 + col * 131 + i * 167) % 310);
         const reserved = world === "space"
-          ? [...spaceSigns, ...distantPlanets, { x: 1080, y: 1000 }, { x: 800, y: 800 }]
+          ? [...spaceSigns, { x: 1600, y: 460 }, { x: 430, y: 1530 }, { x: 1080, y: 1000 }, { x: 800, y: 800 }]
           : [...planetSigns, ...relics, { x: 950, y: 1280 }];
         reserved.push(...legacySpecies.filter(species => species.world === world));
         if (reserved.some(place => Math.hypot(x - place.x, y - place.y) < 85)) continue;
@@ -203,6 +220,66 @@
     warning("Salvataggio non disponibile: i progressi non saranno conservati.");
   }
 
+  function initialExploration(data) {
+    return {
+      system: "origine", planet: "verdalia",
+      systems: ["origine"], planets: data.world === "planet" || data.visited.planet.length ? ["verdalia"] : [],
+      echoes: [], scans: [], nodes: {},
+      spaceAreas: { origine: data.visited.space }, planetAreas: { verdalia: data.visited.planet },
+      returnPosition: { x: 900, y: 1000 }
+    };
+  }
+  if (save.exploration === undefined) { save.exploration = initialExploration(save); dirty = true; }
+  const exploration = save.exploration;
+  const validIds = (list, ids) => Array.isArray(list) && list.every(id => ids.has(id)) && new Set(list).size === list.length;
+  const validAreas = (areas, ids) => areas && typeof areas === "object" && !Array.isArray(areas) &&
+    Object.entries(areas).every(([id, cells]) => ids.has(id) && Array.isArray(cells) &&
+      cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 16));
+  if (!exploration || !systemById.has(exploration.system) || !planetById.has(exploration.planet) ||
+      !validIds(exploration.systems, systemById) || !validIds(exploration.planets, planetById) ||
+      !validIds(exploration.echoes, systemById) || !validIds(exploration.scans, planetById) ||
+      !validAreas(exploration.spaceAreas, systemById) || !validAreas(exploration.planetAreas, planetById) ||
+      !exploration.nodes || typeof exploration.nodes !== "object" || Array.isArray(exploration.nodes) ||
+      !Object.entries(exploration.nodes).every(([id, stage]) => planetById.has(id) && (stage === 1 || stage === 2)) ||
+      !exploration.returnPosition || !Number.isFinite(exploration.returnPosition.x) || !Number.isFinite(exploration.returnPosition.y) ||
+      exploration.returnPosition.x < 0 || exploration.returnPosition.x > SIZE ||
+      exploration.returnPosition.y < 0 || exploration.returnPosition.y > SIZE ||
+      (save.world === "planet" && planetById.get(exploration.planet).system !== exploration.system)) {
+    storageAvailable = false;
+    warning("Salvataggio non disponibile: dati di esplorazione non validi.");
+    save = defaultSave(); save.exploration = initialExploration(save);
+  }
+  const journey = save.exploration;
+  function bindAreas() {
+    save.visited.space = journey.spaceAreas[journey.system] ||= [];
+    save.visited.planet = journey.planetAreas[journey.planet] ||= [];
+  }
+  bindAreas();
+  const rockFields = new Map();
+  function currentRocks() {
+    const id = save.world === "space" ? journey.system : journey.planet;
+    const key = `${save.world}:${id}`;
+    if (!rockFields.has(key)) {
+      const original = id === (save.world === "space" ? "origine" : "verdalia");
+      rockFields.set(key, rocks.filter(rock => rock.world === save.world).map(rock =>
+        original ? rock : { ...rock, id: `${key}:${rock.id}` }));
+    }
+    return rockFields.get(key);
+  }
+  function currentPlanets() { return planets.filter(planet => planet.system === journey.system); }
+  function currentCreatures() {
+    if (save.world !== "planet") return [];
+    const id = planetById.get(journey.planet).creature;
+    const creature = creatures.find(item => item.id === id);
+    if (!creature || save.creatures.includes(id)) return [];
+    return [journey.planet === "verdalia" ? creature : { ...creature, x: 1250, y: 1660 }];
+  }
+  const anomaly = { x: 1000, y: 280 };
+  const scanPoint = { x: 700, y: 900 };
+  const materialNode = { x: 1100, y: 1020 };
+  const wormholes = [{ x: 220, y: 1000, direction: -1 }, { x: 1780, y: 1000, direction: 1 }];
+  let pendingTransit = null;
+
   let musicUnlocked = false;
   const music = window.CosmoMusic.create({ onError: () => flash("Musica non disponibile su questo dispositivo.") });
   music.setVolume(save.settings.volume);
@@ -229,29 +306,36 @@
   function cellAt(x, y) { return Math.min(3, Math.floor(y / CELL)) * CELLS + Math.min(3, Math.floor(x / CELL)); }
   function areaName() {
     const index = cellAt(save.player.x, save.player.y), col = index % 4, row = Math.floor(index / 4);
-    if (save.world === "space") return ["NEBULOSA AZZURRA", "CINTURA DI ASTEROIDI", "ROTTA DI VERDALIA", "CONFINE STELLARE"][row] + ` · ${col + 1}`;
+    if (save.world === "space") return journey.system === "origine" ? ["NEBULOSA AZZURRA", "CINTURA DI ASTEROIDI", "ROTTA DI VERDALIA", "CONFINE STELLARE"][row] + ` · ${col + 1}` : `${systemById.get(journey.system).name.toUpperCase()} · ${row + 1}-${col + 1}`;
+    if (journey.planet !== "verdalia") return `${planetById.get(journey.planet).name.toUpperCase()} · ${row + 1}-${col + 1}`;
     if (row === 0 && col <= 1) return "DISCARICA PUZZOLENTE";
     if (row <= 1 && col >= 2) return "FORESTA FRIZZANTE";
     if (row >= 2 && col >= 2) return "PALUDE APPICCICOSA";
     return row >= 2 && col <= 1 ? "PIANURE DELLA NAVE" : "COLLINE DI VERDALIA";
   }
+  let renderedMapCell = -1;
   function updateHud() {
     document.getElementById("space-progress").textContent = `${percent("space")}%`;
     document.getElementById("planet-progress").textContent = `${percent("planet")}%`;
-    document.getElementById("location").textContent = save.world === "space" ? "UNIVERSO" : "VERDALIA";
+    document.getElementById("location").textContent = save.world === "space" ? systemById.get(journey.system).name.toUpperCase() : planetById.get(journey.planet).name.toUpperCase();
     document.getElementById("area-name").textContent = areaName();
     const current = cellAt(save.player.x, save.player.y);
+    renderedMapCell = current;
     minimap.replaceChildren(...Array.from({ length: 16 }, (_, index) => {
       const tile = document.createElement("span");
       const visited = save.visited[save.world].includes(index);
       if (visited) {
         tile.classList.add("visited");
         const places = [
-          ...(save.world === "space" ? spaceSigns : planetSigns).map(item => ({ ...item, type: "sign", label: "Cartello" })),
-          ...(save.world === "space" ? [{ x:1080, y:1000, type:"planet", label:"Verdalia" }, ...distantPlanets.map(item => ({ ...item, type:"planet", label:item.name }))] : [{ x:950, y:1280, type:"planet", label:"Nave" }]),
-          ...(save.world === "planet" ? relics.filter(item => !save.relics.includes(item.id)).map(item => ({ ...item, type:"relic", label:"Reliquia" })) : []),
-          ...creatures.filter(item => item.world === save.world && !save.creatures.includes(item.id)).map(item => ({ ...item, type:"creature", label:"Creatura" })),
-          ...rocks.filter(item => item.world === save.world && !save.destroyed.includes(item.id)).map(item => ({ ...item, type:"resource", label:"Materiali" }))
+          ...(save.world === "space" ? (journey.system === "origine" ? spaceSigns : []) : (journey.planet === "verdalia" ? planetSigns : [])).map(item => ({ ...item, type: "sign", label: "Cartello" })),
+          ...(save.world === "space" ? currentPlanets().map(item => ({ ...item, type:"planet", label:item.name })) : [{ x:950, y:1280, type:"planet", label:"Nave" }]),
+          ...(save.world === "space" ? [...wormholes.map(item => ({ ...item, type:"wormhole", label:"Wormhole" })), ...(!journey.echoes.includes(journey.system) ? [{ ...anomaly, type:"relic", label:"Eco" }] : [])] : [
+            ...(!journey.scans.includes(journey.planet) ? [{ ...scanPoint, type:"relic", label:"Scansione" }] : []),
+            ...((journey.nodes[journey.planet] || 0) < 2 ? [{ ...materialNode, type:"resource", label:"Nodo" }] : [])
+          ]),
+          ...(save.world === "planet" && journey.planet === "verdalia" ? relics.filter(item => !save.relics.includes(item.id)).map(item => ({ ...item, type:"relic", label:"Reliquia" })) : []),
+          ...currentCreatures().map(item => ({ ...item, type:"creature", label:"Creatura" })),
+          ...currentRocks().filter(item => !save.destroyed.includes(item.id)).map(item => ({ ...item, type:"resource", label:"Materiali" }))
         ].filter(item => cellAt(item.x, item.y) === index);
         tile.setAttribute("aria-label", places.length ? places.map(item => item.label).filter((label, i, all) => all.indexOf(label) === i).join(", ") : "Nessun riferimento");
         for (const place of places) {
@@ -272,13 +356,13 @@
       }
       return tile;
     }));
-    minimap.setAttribute("aria-label", `Mappa: ${percent(save.world)}% esplorato. Giallo: posizione; rosa: creatura; bianco: cartello; viola: reliquia; verde: materiali; azzurro: pianeta o nave.`);
+    minimap.setAttribute("aria-label", `Mappa: ${percent(save.world)}% esplorato. Giallo: posizione; rosa: creatura; bianco: cartello; viola: eco, scansione o reliquia; verde: materiali; azzurro: pianeta, nave o wormhole.`);
   }
   function discover() {
     const cell = cellAt(save.player.x, save.player.y);
-    if (!save.visited[save.world].includes(cell)) {
-      save.visited[save.world].push(cell); dirty = true; updateHud();
-    }
+    const newCell = !save.visited[save.world].includes(cell);
+    if (newCell) { save.visited[save.world].push(cell); dirty = true; }
+    if (newCell || cell !== renderedMapCell) updateHud();
   }
   function flash(text) { notice.textContent = text; notice.hidden = false; noticeUntil = elapsed + 3.5; }
   function sound(frequency = 480) {
@@ -316,20 +400,24 @@
       document.getElementById("dialog-close").hidden = true; pcActions.hidden = false;
       renderBattle(lastBattleMessage); return;
     }
+    pendingTransit = null;
     battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode"); closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true;
   }
   function nearby() {
     const p = save.player;
-    const choices = (save.world === "space" ? spaceSigns : planetSigns).map(sign => ({ ...sign, kind: "sign", distance: Math.hypot(p.x - sign.x, p.y - sign.y), range: 95 }));
+    const choices = (save.world === "space" ? (journey.system === "origine" ? spaceSigns : []) : (journey.planet === "verdalia" ? planetSigns : [])).map(sign => ({ ...sign, kind: "sign", distance: Math.hypot(p.x - sign.x, p.y - sign.y), range: 95 }));
     if (save.world === "space") {
-      choices.push({ kind: "planet", x: 1080, y: 1000, title: "ATTERRA SU VERDALIA", distance: Math.hypot(p.x - 1080, p.y - 1000), range: 135 });
-      for (const planet of distantPlanets) choices.push({ ...planet, kind: "distant", title: `ESAMINA ${planet.name}`, distance: Math.hypot(p.x - planet.x, p.y - planet.y), range: 110 });
+      for (const planet of currentPlanets()) choices.push({ ...planet, kind: "planet", title: `ATTERRA SU ${planet.name.toUpperCase()}`, distance: Math.hypot(p.x - planet.x, p.y - planet.y), range: planet.radius + 65 });
+      for (const gate of wormholes) choices.push({ ...gate, kind: "wormhole", title: "ESAMINA WORMHOLE", distance: Math.hypot(p.x - gate.x, p.y - gate.y), range: 95 });
+      if (!journey.echoes.includes(journey.system)) choices.push({ ...anomaly, kind: "echo", title: "ISPEZIONA ECO", distance: Math.hypot(p.x - anomaly.x, p.y - anomaly.y), range: 75 });
     }
     else {
       choices.push({ kind: "ship", x: 950, y: 1280, title: "TORNA NELL'UNIVERSO", distance: Math.hypot(p.x - 950, p.y - 1280), range: 90 });
-      for (const relic of relics) if (!save.relics.includes(relic.id)) choices.push({ ...relic, kind: "relic", distance: Math.hypot(p.x - relic.x, p.y - relic.y), range: 80 });
+      if (journey.planet === "verdalia") for (const relic of relics) if (!save.relics.includes(relic.id)) choices.push({ ...relic, kind: "relic", distance: Math.hypot(p.x - relic.x, p.y - relic.y), range: 80 });
+      if (!journey.scans.includes(journey.planet)) choices.push({ ...scanPoint, kind: "scan", title: "SCANSIONA SONDA", distance: Math.hypot(p.x - scanPoint.x, p.y - scanPoint.y), range: 75 });
+      if ((journey.nodes[journey.planet] || 0) < 2) choices.push({ ...materialNode, kind: "node", title: journey.nodes[journey.planet] ? "ESTRAI NODO" : "ANALIZZA NODO", distance: Math.hypot(p.x - materialNode.x, p.y - materialNode.y), range: 75 });
     }
-    for (const rock of rocks) if (rock.world === save.world && !save.destroyed.includes(rock.id)) {
+    for (const rock of currentRocks()) if (!save.destroyed.includes(rock.id)) {
       choices.push({ ...rock, kind: "resource", distance: Math.hypot(p.x - rock.x, p.y - rock.y), range: rock.size + 28 });
     }
     return choices.filter(item => item.distance <= item.range).sort((a, b) => a.distance - b.distance)[0];
@@ -393,6 +481,7 @@
     pcActions.replaceChildren(
       pcButton("⌘  PC DI BORDO", "hub:pc"),
       pcButton("◈  ATLANTE", "atlas"),
+      pcButton("⌁  MAPPA GENERALE", "hub:map"),
       pcButton("▤  DIARIO DI BORDO", "hub:journal"),
       pcButton("⬡  SQUADRA / HANGAR", "hub:team"),
       pcButton("⚙  IMPOSTAZIONI", "hub:settings"),
@@ -410,7 +499,35 @@
     const final = logs.length === blackBoxModules.length
       ? "\n\nMESSAGGIO FINALE · L'universo non custodiva una risposta: era soltanto materia che fingeva di avere uno scopo.\n«Bellissimo. Ho riparato una scatola per scoprire che non gliene fregava un cazzo.»" : "";
     openDialog("ARCHIVIO DI BORDO", "Diario di bordo",
-      `L'universo è un backup entropico. La Scatola Nera conserva frammenti del passato.\n\n${progress.join("\n")}\n\nUniverso ${percent("space")}% · Verdalia ${percent("planet")}%\nCreature ${save.seen.length}/${atlasRoster.length} · squadra ${save.team.length}/${MAX_TEAM} · capsule ${save.capsules}\n\nLOG SBLOCCATI\n${logs.length ? logs.map(module => module.log).join("\n\n") : "Nessun log decifrato."}${final}`);
+      `L'universo è un backup entropico. La Scatola Nera conserva frammenti del passato.\n\n${progress.join("\n")}\n\nUniversi ${new Set(journey.systems.map(id => systemById.get(id).universe)).size}/2 · sistemi ${journey.systems.length}/${systems.length} · pianeti ${journey.planets.length}/${planets.length}\nEchi ${journey.echoes.length}/${systems.length}: ${journey.echoes.map(id => systemById.get(id).name).join(", ") || "nessuno"}\nScansioni ${journey.scans.length}/${planets.length}: ${journey.scans.map(id => planetById.get(id).name).join(", ") || "nessuna"}\nCreature incontrate ${save.seen.length}/${atlasRoster.length}: ${save.seen.map(id => creatureById.get(id).name).join(", ") || "nessuna"}\nCatturate ${save.creatures.length}/${atlasRoster.length}: ${save.creatures.map(id => creatureById.get(id).name).join(", ") || "nessuna"}\nSquadra ${save.team.length}/${MAX_TEAM} · capsule ${save.capsules}\n\nLOG SBLOCCATI\n${logs.length ? logs.map(module => module.log).join("\n\n") : "Nessun log decifrato."}${final}`);
+    pcActions.className = "pc-actions hub-actions"; pcActions.hidden = false;
+    pcActions.replaceChildren(pcButton("← MENU START", "hub:menu"));
+  }
+  function planetStatus(planet) {
+    if (!journey.planets.includes(planet.id)) return "inesplorato";
+    return new Set(journey.planetAreas[planet.id] || []).size === 16 && journey.scans.includes(planet.id) &&
+      journey.nodes[planet.id] === 2 && save.seen.includes(planet.creature) ? "completato" : "parziale";
+  }
+  function systemStatus(system) {
+    if (!journey.systems.includes(system.id)) return "inesplorato";
+    return new Set(journey.spaceAreas[system.id] || []).size === 16 && journey.echoes.includes(system.id) &&
+      planets.filter(planet => planet.system === system.id).every(planet => planetStatus(planet) === "completato") ? "completato" : "parziale";
+  }
+  function openMap() {
+    const lines = [];
+    for (const universe of ["Origine", "Specchio"]) {
+      const members = systems.filter(system => system.universe === universe);
+      const statuses = members.map(systemStatus);
+      const status = statuses.every(value => value === "inesplorato") ? "inesplorato" : statuses.every(value => value === "completato") ? "completato" : "parziale";
+      lines.push(`UNIVERSO ${universe.toUpperCase()} · ${status}`);
+      for (const system of members) {
+        lines.push(`  ${system.name} · ${systemStatus(system)} · settori ${new Set(journey.spaceAreas[system.id] || []).size}/16 · eco ${journey.echoes.includes(system.id) ? "✓" : "—"}`);
+        for (const planet of planets.filter(item => item.system === system.id)) {
+          lines.push(`    ${planet.name} · ${planetStatus(planet)} · ${new Set(journey.planetAreas[planet.id] || []).size}/16`);
+        }
+      }
+    }
+    openDialog("RETE DI SCOPERTA", "Mappa generale", lines.join("\n"));
     pcActions.className = "pc-actions hub-actions"; pcActions.hidden = false;
     pcActions.replaceChildren(pcButton("← MENU START", "hub:menu"));
   }
@@ -554,8 +671,24 @@
     if (action === "hub:pc") { openPc(); return; }
     if (action === "hub:team") { openPc("team"); return; }
     if (action === "hub:journal") { openJournal(); return; }
+    if (action === "hub:map") { openMap(); return; }
     if (action === "hub:settings") { openSettings(); return; }
     if (action === "hub:inventory") { openInventory(); return; }
+    if (action === "transit:confirm" && pendingTransit !== null && save.world === "space") {
+      const direction = pendingTransit;
+      const index = systems.findIndex(system => system.id === journey.system);
+      journey.system = systems[(index + direction + systems.length) % systems.length].id;
+      if (!journey.systems.includes(journey.system)) journey.systems.push(journey.system);
+      journey.planet = currentPlanets()[0].id;
+      bindAreas();
+      save.player = { x: direction > 0 ? 350 : 1650, y: 1000 };
+      save.heading = { x: direction, y: 0 };
+      bullets = []; particles = []; resetJoystick(); closeDialog();
+      canvas.classList.remove("sector-transition"); void canvas.offsetWidth; canvas.classList.add("sector-transition");
+      dirty = true; discover(); updateHud(); persist(); sound(220);
+      flash(`${systemById.get(journey.system).universe.toUpperCase()} · ${systemById.get(journey.system).name}`);
+      return;
+    }
     if (action === "settings:sfx") { save.settings.sfx = !save.settings.sfx; dirty = true; persist(); openSettings(); sound(); return; }
     if (action === "settings:music") {
       save.settings.music = !save.settings.music; dirty = true; persist();
@@ -624,7 +757,7 @@
   }
   function nearbyCreature() {
     const p = save.player;
-    return creatures.filter(creature => creature.world === save.world && !save.creatures.includes(creature.id))
+    return currentCreatures()
       .map(creature => ({ creature, distance: Math.hypot(p.x - creature.x, p.y - creature.y) }))
       .filter(item => item.distance <= 90 + activeBonuses().captureRange)
       .sort((a, b) => a.distance - b.distance)[0];
@@ -779,17 +912,53 @@
     burst(item.x, item.y, "#80e8d2");
     if (item.kind === "resource") { collectResource(item); return; }
     if (item.kind === "sign") openDialog("CARTELLO", item.title, item.text);
-    if (item.kind === "distant") openDialog("PIANETA SCOPERTO", item.name, item.text);
+    if (item.kind === "wormhole") {
+      const index = systems.findIndex(system => system.id === journey.system);
+      const destination = systems[(index + item.direction + systems.length) % systems.length];
+      pendingTransit = item.direction;
+      openDialog("ANOMALIA DI TRANSITO", "Wormhole", `Destinazione: universo ${destination.universe} · ${destination.name}.\n\nLa causalità è un servizio di merda. Confermare il salto?`);
+      pcActions.className = "pc-actions hub-actions"; pcActions.hidden = false;
+      pcActions.replaceChildren(pcButton("SALTA", "transit:confirm"), pcButton("ANNULLA", "hub:resume"));
+      return;
+    }
+    if (item.kind === "echo") {
+      journey.echoes.push(journey.system); dirty = true; persist(); updateHud();
+      flash("ECO DI BACKUP · Segnale archiviato. L'originale? Fottuto."); return;
+    }
+    if (item.kind === "scan") {
+      journey.scans.push(journey.planet); dirty = true; persist(); updateHud();
+      flash("SONDA · Scansione archiviata."); return;
+    }
+    if (item.kind === "node") {
+      const stage = journey.nodes[journey.planet] || 0;
+      journey.nodes[journey.planet] = stage + 1;
+      if (stage === 1) {
+        const material = blackBoxModules[planets.findIndex(planet => planet.id === journey.planet) % blackBoxModules.length].material;
+        save.materials[material] += 2; flash(`+2 ${materialTypes[material].name} · Nodo esaurito.`);
+      } else flash("NODO · Analisi completata. A per estrarre.");
+      dirty = true; persist(); updateHud(); return;
+    }
     if (item.kind === "relic") {
       save.relics.push(item.id); dirty = true; persist(); updateHud();
       openDialog("RELIQUIA TROVATA", item.title, item.text + "\n\nIn stiva. La sua funzione resta un mistero, come il motivo per cui mi porto dietro questa roba.");
     }
     if (item.kind === "planet" || item.kind === "ship") {
+      if (item.kind === "planet") {
+        journey.planet = item.id;
+        if (!journey.planets.includes(item.id)) journey.planets.push(item.id);
+        const dx = save.player.x - item.x, dy = save.player.y - item.y, distance = Math.hypot(dx, dy);
+        const clearance = item.radius + 100;
+        journey.returnPosition = distance >= clearance ? { ...save.player } : {
+          x: Math.max(25, Math.min(SIZE - 25, item.x + (distance ? dx / distance : -1) * clearance)),
+          y: Math.max(25, Math.min(SIZE - 25, item.y + (distance ? dy / distance : 0) * clearance))
+        };
+      }
       save.world = item.kind === "planet" ? "planet" : "space";
-      save.player = item.kind === "planet" ? { x: 950, y: 1190 } : { x: 900, y: 1000 };
+      bindAreas();
+      save.player = item.kind === "planet" ? { x: 950, y: 1190 } : { ...journey.returnPosition };
       save.heading = { x: 0, y: -1 }; bullets = []; resetJoystick();
       dirty = true; discover(); updateHud(); persist();
-      flash(item.kind === "planet" ? "VERDALIA · Biosfera attiva. Cerca reliquie e non leccare niente." : "UNIVERSO · Vuoto interstellare, silenzio ontologico. Finalmente, niente colleghi.");
+      flash(item.kind === "planet" ? `${planetById.get(journey.planet).name.toUpperCase()} · Biosfera rilevata. Non leccare niente.` : "UNIVERSO · Vuoto interstellare. Finalmente, niente colleghi.");
     }
   }
   function press(control) {
@@ -940,8 +1109,8 @@
     if (held.has("a") && !blockFire && !item) fire();
     for (const bullet of bullets) {
       bullet.x += bullet.vx * dt; bullet.y += bullet.vy * dt; bullet.life -= dt;
-      for (const rock of rocks) {
-        if (rock.world !== save.world || save.destroyed.includes(rock.id)) continue;
+      for (const rock of currentRocks()) {
+        if (save.destroyed.includes(rock.id)) continue;
         if (Math.hypot(bullet.x - rock.x, bullet.y - rock.y) < rock.size + 5) {
           bullet.life = 0; collectResource(rock); break;
         }
@@ -1018,16 +1187,28 @@
       nebula.addColorStop(0, "#287b7d"); nebula.addColorStop(1, "#0a2634");
       ctx.fillStyle = nebula; ctx.fillRect(0, 0, SIZE, SIZE);
       for (let i = 0; i < 180; i++) circle((i * 331 + 57) % SIZE, (i * 719 + 113) % SIZE, i % 7 === 0 ? 2 : 1, "#d8fff1a8");
-      ctx.save(); ctx.translate(1080, 1000);
-      circle(0, 0, 83, "#b1f0a3"); circle(-14, -14, 72, "#6ec799"); circle(-30, -28, 23, "#a2e3a8");
-      ctx.strokeStyle = "#e3ffd3aa"; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(0, 0, 111, 28, -.25, 0, Math.PI); ctx.stroke();
-      ctx.restore(); label("VERDALIA", 1080, 900, "#f5ffd2");
-      for (const planet of distantPlanets) {
+      for (const planet of currentPlanets()) {
         circle(planet.x, planet.y, planet.radius, planet.color);
         circle(planet.x - 17, planet.y - 20, planet.radius * .2, "#fff5d144");
-        label(planet.name, planet.x, planet.y - planet.radius - 16, "#f5ffd2");
+        label(planet.name.toUpperCase(), planet.x, planet.y - planet.radius - 16, "#f5ffd2");
+      }
+      for (const gate of wormholes) {
+        ctx.save(); ctx.strokeStyle = "#8ee5ea"; ctx.lineWidth = 6; ctx.shadowColor = "#8ee5ea"; ctx.shadowBlur = 18;
+        ctx.beginPath(); ctx.ellipse(gate.x, gate.y, 37, 61, elapsed * .1, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        label("WORMHOLE", gate.x, gate.y - 76, "#adf3ef");
+      }
+      if (!journey.echoes.includes(journey.system)) {
+        circle(anomaly.x, anomaly.y, 15, "#c8a9e3"); label("ECO", anomaly.x, anomaly.y - 28, "#e1c8f2");
       }
     } else {
+      if (journey.planet !== "verdalia") {
+        const index = planets.findIndex(planet => planet.id === journey.planet);
+        ctx.fillStyle = ["#29484a", "#3c4447", "#313e50", "#3c4946"][index % 4]; ctx.fillRect(0, 0, SIZE, SIZE);
+        for (let i = 0; i < 80; i++) {
+          const x = (i * 313 + 89 + index * 43) % SIZE, y = (i * 547 + 141 + index * 79) % SIZE;
+          circle(x, y, 8 + i % 16, i % 2 ? "#87b0a333" : "#101f3066");
+        }
+      } else {
       ctx.fillStyle = "#94c98e"; ctx.fillRect(0, 0, SIZE, SIZE);
       for (const patch of [
         { x: 360, y: 370, rx: 610, ry: 390, color: "#b8aa7e" },
@@ -1052,16 +1233,23 @@
         ctx.fillStyle = "#568f84"; ctx.beginPath(); ctx.ellipse(x, y, 55, 22, -.2, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#b5ddab"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x - 5, y, 11, 0, Math.PI); ctx.stroke();
       }
+      }
       ship(950, 1280); label("NAVE · A PER DECOLLARE", 950, 1345, "#fff4b6");
-      for (const relic of relics) if (!save.relics.includes(relic.id)) {
+      for (const relic of journey.planet === "verdalia" ? relics : []) if (!save.relics.includes(relic.id)) {
         ctx.save(); ctx.translate(relic.x, relic.y); ctx.rotate(elapsed * .8);
         shape([[0,-19],[16,0],[0,19],[-16,0]], "#ffe89c", "#a87154", 3); ctx.restore();
         label("RELIQUIA", relic.x, relic.y - 30, "#fff4b6");
       }
+      if (!journey.scans.includes(journey.planet)) {
+        circle(scanPoint.x, scanPoint.y, 16, "#c1a8da"); label("SONDA", scanPoint.x, scanPoint.y - 28, "#e5d5ef");
+      }
+      if ((journey.nodes[journey.planet] || 0) < 2) {
+        circle(materialNode.x, materialNode.y, 18, "#7edaca"); label(journey.nodes[journey.planet] ? "ESTRAI" : "NODO", materialNode.x, materialNode.y - 28, "#d5fff1");
+      }
     }
-    for (const rock of rocks) if (rock.world === save.world && !save.destroyed.includes(rock.id)) drawRock(rock);
-    for (const creature of creatures) if (creature.world === save.world && creature.hp > 0 && !save.creatures.includes(creature.id)) drawCreature(creature);
-    for (const sign of save.world === "space" ? spaceSigns : planetSigns) drawSign(sign);
+    for (const rock of currentRocks()) if (!save.destroyed.includes(rock.id)) drawRock(rock);
+    for (const creature of currentCreatures()) drawCreature(creature);
+    for (const sign of save.world === "space" ? (journey.system === "origine" ? spaceSigns : []) : (journey.planet === "verdalia" ? planetSigns : [])) drawSign(sign);
     for (const bullet of bullets) {
       ctx.save(); ctx.shadowColor = "#ffe092"; ctx.shadowBlur = 14; ctx.strokeStyle = "#fff4b8"; ctx.lineWidth = 6; ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(bullet.x, bullet.y); ctx.lineTo(bullet.x - bullet.vx * .025, bullet.y - bullet.vy * .025); ctx.stroke(); ctx.restore();
@@ -1077,5 +1265,6 @@
     const dt = last ? Math.min((timestamp - last) / 1000, .05) : 0;
     last = timestamp; update(dt); drawWorld(); requestAnimationFrame(frame);
   }
+  canvas.addEventListener("animationend", () => canvas.classList.remove("sector-transition"));
   updateHud(); requestAnimationFrame(frame);
 })();

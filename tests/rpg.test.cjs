@@ -15,6 +15,16 @@ function fixture(world, x, y, extra = {}) {
     capsules: 0, creatures: [], team: [], blackBox: { repaired: [] }, upgrades: [], ...extra
   };
 }
+function planetFixture(id, system, extra = {}) {
+  return fixture("planet", 1190, 1660, {
+    ...extra,
+    exploration: {
+      system, planet: id, systems: system === "origine" ? ["origine"] : ["origine", system],
+      planets: [id], echoes: [], scans: [], nodes: {},
+      spaceAreas: { origine: [] }, planetAreas: { [id]: [] }, returnPosition: { x: 900, y: 1000 }
+    }
+  });
+}
 
 function game(initial, shared = {}, options = {}) {
   if (initial) shared[key] = JSON.stringify(initial);
@@ -42,7 +52,8 @@ function game(initial, shared = {}, options = {}) {
   const ctx = new Proxy({}, { get: (target, property) => target[property] || (property === "createRadialGradient" ? () => gradient : () => {}), set: (target, property, value) => (target[property] = value, true) });
   node("game").getContext = () => ctx;
   const document = {
-    hidden: false, getElementById: node, createElement: () => new Element(), createElementNS: () => new Element(),
+    hidden: false, getElementById: id => id === "map-player" ? descendants(node("minimap")).find(item => item.id === id) || null : node(id),
+    createElement: () => new Element(), createElementNS: () => new Element(),
     querySelector: () => null, querySelectorAll: () => [],
     addEventListener: (type, fn) => events.set("document:" + type, fn)
   };
@@ -149,7 +160,7 @@ test("il sedicesimo settore porta la percentuale al 100%", () => {
   assert.equal(planet.saved().visited.planet.length, 16);
 });
 
-test("i cartelli di Verdalia e i pianeti non ancora visitabili sono interattivi", () => {
+test("i cartelli di Verdalia sono interattivi e Ruggine è visitabile", () => {
   const planet = game(fixture("planet", 420, 480));
   planet.start(); planet.press("z");
   assert.equal(planet.node("dialog-title").textContent, "Discarica Puzzolente");
@@ -157,9 +168,8 @@ test("i cartelli di Verdalia e i pianeti non ancora visitabili sono interattivi"
   assert.match(planet.node("dialog-text").textContent, /cartello in culo/i);
   const space = game(fixture("space", 1600, 460));
   space.start(); space.press("z");
-  assert.equal(space.node("dialog-title").textContent, "RUGGINE");
-  assert.match(space.node("dialog-text").textContent, /ossidazione/i);
-  assert.match(space.node("dialog-text").textContent, /non è ancora visitabile/i);
+  assert.equal(space.saved().world, "planet");
+  assert.equal(space.saved().exploration.planet, "ruggine");
 });
 
 test("la raccolta di materiali mostra un feedback breve con la reazione del protagonista", () => {
@@ -368,7 +378,7 @@ test("il PC ripara i quattro moduli e sblocca log e messaggio finale", () => {
 });
 
 test("il PC fabbrica capsule e la cattura assegna la creatura alla squadra attiva", () => {
-  const g = game(fixture("space", 550, 680, {
+  const g = game(planetFixture("silice", "specchio", {
     heading: { x: 1, y: 0 }, materials: { polymer: 1, metal: 1, crystal: 0, isotope: 0 }
   }));
   g.start(); g.press("p");
@@ -498,7 +508,7 @@ test("una creatura al KO non consuma capsule e può essere affrontata di nuovo",
 });
 
 test("Auréxis rinasce una sola volta e poi può essere catturata sotto soglia", () => {
-  const g = game(fixture("planet", 1680, 300, { capsules: 1 }));
+  const g = game(planetFixture("lunarga", "origine", { capsules: 1 }));
   g.start(); g.press("z");
   for (let i = 0; i < 4; i++) battleAction(g, "attack");
   assert.match(g.node("dialog-text").textContent, /rinasce una volta/i);
@@ -529,7 +539,7 @@ test("la settima cattura finisce nell'hangar senza alterare la squadra piena", (
 
 test("le creature attive combattono a turni, usano la propria mossa e possono scambiarsi", () => {
   const team = ["nakrion", "ronzio"];
-  const g = game(fixture("space", 1690, 720, { creatures: team, team, capsules: 1 }));
+  const g = game(planetFixture("mirida", "specchio", { creatures: team, team, capsules: 1 }));
   g.start(); g.press("z");
   assert.match(g.node("dialog-text").textContent, /In campo: Nàkrion · 80\/80 HP/);
   battleAction(g, "allymove");
@@ -548,6 +558,107 @@ test("la minimappa rivela i riferimenti solo nei settori visitati e rimuove le c
   assert.equal((tiles[0].children || []).length, 0);
   g.press("z"); battleAction(g, "attack"); battleAction(g, "weak"); battleAction(g, "capture");
   assert.ok(!g.node("minimap").children[14].children.some(marker => marker.className === "map-marker creature"));
+});
+
+test("la minimappa segue il giocatore attraversando settori già visitati, anche dopo ricarica", () => {
+  const g = game(fixture("space", 490, 250, { visited: { space: [0, 1], planet: [] } }));
+  g.start();
+  const event = { key: "ArrowRight", preventDefault() {} };
+  g.events.get("keydown")(event); g.frame(4); g.events.get("keyup")(event);
+  let tiles = g.node("minimap").children;
+  assert.ok(!descendants(tiles[0]).some(item => item.id === "map-player"));
+  const marker = descendants(tiles[1]).find(item => item.id === "map-player");
+  assert.ok(marker);
+  assert.ok(parseFloat(marker.style.left) > 0 && parseFloat(marker.style.left) < 20);
+  g.frame(21);
+  const restored = game(null, g.shared);
+  restored.start();
+  tiles = restored.node("minimap").children;
+  assert.ok(descendants(tiles[1]).some(item => item.id === "map-player"));
+});
+
+test("wormhole richiede conferma esplicita, salva la scoperta e consente il ritorno", () => {
+  const g = game(fixture("space", 1780, 1000));
+  g.start(); g.frame(3);
+  assert.equal(g.saved().exploration.system, "origine");
+  g.press("z");
+  assert.match(g.node("dialog-title").textContent, /Wormhole/);
+  assert.equal(g.saved().exploration.system, "origine");
+  clickPcAction(g, "hub:resume");
+  assert.equal(g.saved().exploration.system, "origine");
+  g.press("z"); clickPcAction(g, "transit:confirm");
+  assert.equal(g.saved().exploration.system, "soglia");
+  assert.deepEqual(g.saved().exploration.systems, ["origine", "soglia"]);
+  const back = game(fixture("space", 220, 1000, { ...g.saved(), player: { x: 220, y: 1000 } }));
+  back.start(); back.press("z"); clickPcAction(back, "transit:confirm");
+  assert.equal(back.saved().exploration.system, "origine");
+  assert.deepEqual(back.saved().exploration.systems, ["origine", "soglia"]);
+});
+
+test("la rete dei wormhole collega entrambi gli universi senza perdere i settori", () => {
+  let state = fixture("space", 1780, 1000, { visited: { space: [0, 1], planet: [] } });
+  for (const system of ["soglia", "specchio", "abisso", "origine"]) {
+    const g = game({ ...state, player: { x: 1780, y: 1000 } });
+    g.start(); g.press("z"); clickPcAction(g, "transit:confirm");
+    state = g.saved();
+    assert.equal(state.exploration.system, system);
+  }
+  assert.deepEqual(state.exploration.systems, ["origine", "soglia", "specchio", "abisso"]);
+  assert.ok(state.visited.space.includes(0));
+  assert.ok(state.visited.space.includes(1));
+  const restored = game(null, { [key]: JSON.stringify(state) });
+  restored.start(); restored.press("Enter"); clickPcAction(restored, "hub:journal");
+  assert.match(restored.node("dialog-text").textContent, /Universi 2\/2 · sistemi 4\/4/);
+});
+
+test("echi, sonde, nodi e mappa si sincronizzano con diario e salvataggio", () => {
+  const echo = game(fixture("space", 1000, 280));
+  echo.start(); echo.press("z");
+  assert.deepEqual(echo.saved().exploration.echoes, ["origine"]);
+  echo.press("Enter"); clickPcAction(echo, "hub:map");
+  assert.match(echo.node("dialog-text").textContent, /UNIVERSO ORIGINE · parziale/);
+  assert.match(echo.node("dialog-text").textContent, /Sistema Specchio · inesplorato/);
+  clickPcAction(echo, "hub:menu"); clickPcAction(echo, "hub:journal");
+  assert.match(echo.node("dialog-text").textContent, /Echi 1\/4/);
+
+  const scan = game(fixture("planet", 700, 900));
+  scan.start(); scan.press("z");
+  assert.deepEqual(scan.saved().exploration.scans, ["verdalia"]);
+  const initial = scan.saved();
+  const node = game({ ...initial, player: { x: 1100, y: 1020 } });
+  node.start(); node.press("z");
+  assert.equal(node.saved().exploration.nodes.verdalia, 1);
+  assert.equal(node.saved().materials.polymer, 0);
+  node.press("z");
+  assert.equal(node.saved().materials.polymer, 2);
+  assert.equal(node.saved().exploration.nodes.verdalia, 2);
+  const restored = game(null, node.shared);
+  restored.start(); restored.press("Enter"); clickPcAction(restored, "hub:journal");
+  assert.match(restored.node("dialog-text").textContent, /scansioni 1\/20/i);
+  assert.match(restored.node("dialog-text").textContent, /Stasi & Sintesi: 2\/10/);
+});
+
+test("nessuna creatura nello spazio e una sola creatura per pianeta", () => {
+  const space = game(fixture("space", 1690, 720));
+  space.start(); space.press("z");
+  assert.notEqual(space.node("dialog-kicker").textContent, "INCONTRO · COMBATTIMENTO A TURNI");
+  assert.ok(!space.node("minimap").children.flatMap(tile => tile.children || []).some(item => item.className === "map-marker creature"));
+  const assignments = [
+    ["verdalia", "origine", "nakrion"], ["ruggine", "origine", "varkhel"], ["lunarga", "origine", "aurexis"],
+    ["cineria", "origine", "dromm"], ["vetria", "origine", "ishkara"], ["talassa", "soglia", "ooblith"],
+    ["brina", "soglia", "nivorath"], ["umbra", "soglia", "velum"], ["ferrox", "soglia", "grumoth"],
+    ["sidera", "soglia", "thessyr"], ["mirida", "specchio", "khepruun"], ["nexia", "specchio", "zalmyr"],
+    ["opalia", "specchio", "lume"], ["silice", "specchio", "ronzio"], ["orbis", "specchio", "scoria"],
+    ["tenebra", "abisso", "cuspide"], ["albedo", "abisso", "veli"], ["caligo", "abisso", "marea"],
+    ["sutura", "abisso", "ferrite"], ["esca", "abisso", "troll"]
+  ];
+  for (const [id, system, creature] of assignments) {
+    const g = game(planetFixture(id, system));
+    g.start();
+    assert.equal(g.node("minimap").children.flatMap(tile => tile.children || []).filter(item => item.className === "map-marker creature").length, 1, id);
+    g.press("z");
+    assert.ok(g.saved().seen.includes(creature), `${id}: ${creature}`);
+  }
 });
 
 test("scatola nera e albero sono raggiungibili dal PC", () => {
