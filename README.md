@@ -5,7 +5,7 @@ Un'avventura arcade spaziale a colori e a tutto schermo, giocabile nel browser a
 ## Come giocare
 
 - **START**: inizia, metti in pausa o riprendi.
-- **Joypad**: muovi la navicella.
+- **Levetta analogica**: trascinala nella direzione desiderata per muovere la navicella; più la allontani dal centro, più vai veloce.
 - **A**: spara; tienilo premuto per sparare continuamente.
 - **B**: scatto rapido nella direzione di movimento.
 - **SELECT**: attiva o disattiva l'audio.

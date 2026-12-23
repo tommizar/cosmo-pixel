@@ -12,10 +12,12 @@
   const scoreDisplay = document.getElementById("score");
   const livesDisplay = document.getElementById("lives");
   const soundButton = document.getElementById("sound");
+  const joystick = document.getElementById("joystick");
   const held = new Set(), pointers = new Map(), keys = new Map(), activeKeys = new Set(), buttonPointers = [];
   const stars = Array.from({ length: 75 }, () => ({ x: Math.random(), y: Math.random(), size: .5 + Math.random() * 1.8, speed: .006 + Math.random() * .025 }));
   let W = 0, H = 0, scale = 1;
   let state = "title", score = 0, best = 0, lives = 3, time = 0, spawn = 0, shot = 0, boost = 0, invincible = 0;
+  let stickPointer = null, stickX = 0, stickY = 0;
   let player = { x: 0, y: 0 }, bullets = [], objects = [], particles = [], audio = null, muted = false, last = 0;
   try { best = Number(localStorage.getItem("cosmo-pixel-best")) || 0; } catch (_) { /* Storage is optional. */ }
 
@@ -87,10 +89,12 @@
   }
   function reset() {
     score = 0; lives = 3; time = 0; spawn = 1; shot = 0; boost = 0; invincible = 1.5;
+    resetJoystick();
     player = { x: W * .5, y: H * .58 }; bullets = []; objects = []; particles = [];
     state = "playing"; overlay.hidden = true; updateHud();
   }
   function pause() {
+    resetJoystick();
     state = "paused";
     showOverlay("MISSIONE IN PAUSA", "Prenditi una pausa, comandante. La galassia ti aspetta!", "RIPRENDI");
   }
@@ -119,6 +123,45 @@
     const count = source.get(control) || 0;
     if (count > 1) source.set(control, count - 1); else source.delete(control);
     if (!pointers.has(control) && !keys.has(control)) held.delete(control);
+  }
+  function resetJoystick() {
+    const pointer = stickPointer;
+    stickPointer = null; stickX = 0; stickY = 0;
+    joystick.style.setProperty("--stick-x", "0px");
+    joystick.style.setProperty("--stick-y", "0px");
+    joystick.classList.remove("is-active");
+    if (pointer !== null && joystick.hasPointerCapture(pointer)) joystick.releasePointerCapture(pointer);
+  }
+  function moveJoystick(event) {
+    const rect = joystick.getBoundingClientRect();
+    const radius = rect.width * .28;
+    const x = (event.clientX - (rect.left + rect.width / 2)) / radius;
+    const y = (event.clientY - (rect.top + rect.height / 2)) / radius;
+    const distance = Math.hypot(x, y);
+    const limited = Math.min(1, distance);
+    const directionX = distance ? x / distance : 0;
+    const directionY = distance ? y / distance : 0;
+    const magnitude = Math.max(0, (limited - .08) / .92);
+    stickX = directionX * magnitude;
+    stickY = directionY * magnitude;
+    joystick.style.setProperty("--stick-x", `${directionX * limited * radius}px`);
+    joystick.style.setProperty("--stick-y", `${directionY * limited * radius}px`);
+  }
+  joystick.addEventListener("pointerdown", event => {
+    if (state !== "playing" || stickPointer !== null) return;
+    event.preventDefault();
+    stickPointer = event.pointerId;
+    joystick.setPointerCapture(event.pointerId);
+    joystick.classList.add("is-active");
+    moveJoystick(event);
+  });
+  joystick.addEventListener("pointermove", event => {
+    if (event.pointerId === stickPointer) { event.preventDefault(); moveJoystick(event); }
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    joystick.addEventListener(type, event => {
+      if (event.pointerId === stickPointer) resetJoystick();
+    });
   }
   document.querySelectorAll("[data-control]").forEach(button => {
     const control = button.dataset.control, active = new Set();
@@ -151,6 +194,7 @@
   });
   function clearInput() {
     held.clear(); keys.clear(); pointers.clear(); activeKeys.clear();
+    resetJoystick();
     buttonPointers.forEach(active => active.clear());
     document.querySelectorAll(".is-pressed").forEach(button => button.classList.remove("is-pressed"));
     if (state === "playing") pause();
@@ -168,11 +212,14 @@
     for (const star of stars) star.y = (star.y + star.speed * dt) % 1;
     if (state !== "playing") return;
     time += dt; invincible = Math.max(0, invincible - dt); boost = Math.max(0, boost - dt); shot -= dt; spawn -= dt;
-    const dx = Number(held.has("right")) - Number(held.has("left"));
-    const dy = Number(held.has("down")) - Number(held.has("up"));
-    const length = Math.hypot(dx, dy) || 1, speed = boost > 1.75 ? 460 : 220;
-    player.x = Math.max(24, Math.min(W - 24, player.x + dx / length * speed * dt));
-    player.y = Math.max(36, Math.min(H - 28, player.y + dy / length * speed * dt));
+    const keyboardX = Number(held.has("right")) - Number(held.has("left"));
+    const keyboardY = Number(held.has("down")) - Number(held.has("up"));
+    const keyboardLength = Math.hypot(keyboardX, keyboardY);
+    const dx = keyboardLength ? keyboardX / keyboardLength : stickX;
+    const dy = keyboardLength ? keyboardY / keyboardLength : stickY;
+    const speed = boost > 1.75 ? 460 : 220;
+    player.x = Math.max(24, Math.min(W - 24, player.x + dx * speed * dt));
+    player.y = Math.max(36, Math.min(H - 28, player.y + dy * speed * dt));
     if (held.has("a") && shot <= 0) {
       bullets.push({ x: player.x, y: player.y - 28 }); shot = .19; sound(660, .035);
     }
@@ -197,6 +244,7 @@
         object.dead = true; lives--; invincible = 1.5; updateHud(); burst(player.x, player.y, "#ffcb81", 20); sound(80, .2, "sawtooth");
         if (lives <= 0) {
           state = "gameover";
+          resetJoystick();
           if (score > best) { best = score; try { localStorage.setItem("cosmo-pixel-best", String(best)); } catch (_) { /* Storage is optional. */ } }
           showOverlay("FINE MISSIONE", `Punteggio: ${score} · Record: ${best}`, "RIPROVA");
         }
