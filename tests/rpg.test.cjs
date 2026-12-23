@@ -57,6 +57,7 @@ function game(initial, shared = {}, options = {}) {
     querySelector: () => null, querySelectorAll: () => [],
     addEventListener: (type, fn) => events.set("document:" + type, fn)
   };
+  node("battle-scene").hidden = true;
   const localStorage = {
     getItem: name => shared[name] || null,
     setItem: (name, value) => { shared[name] = value; }
@@ -377,8 +378,9 @@ test("il PC ripara i quattro moduli e sblocca log e messaggio finale", () => {
   assert.match(contentText(g.node("module-content")), /non custodiva una risposta/i);
 });
 
-test("il PC fabbrica capsule e la cattura assegna la creatura alla squadra attiva", () => {
-  const g = game(planetFixture("silice", "specchio", {
+test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", () => {
+  const g = game(planetFixture("albedo", "abisso", {
+    player: { x: 1190, y: 1660 },
     heading: { x: 1, y: 0 }, materials: { polymer: 1, metal: 1, crystal: 0, isotope: 0 }
   }));
   g.start(); g.press("p");
@@ -388,12 +390,12 @@ test("il PC fabbrica capsule e la cattura assegna la creatura alla squadra attiv
   battleAction(g, "attack"); battleAction(g, "weak");
   g.press("c");
   assert.equal(g.saved().capsules, 0);
-  assert.deepEqual(g.saved().creatures, ["ronzio"]);
-  assert.deepEqual(g.saved().team, ["ronzio"]);
-  assert.match(g.node("dialog-text").textContent, /sciame senziente/i);
+  assert.deepEqual(g.saved().creatures, ["veli"]);
+  assert.deepEqual(g.saved().team, ["veli"]);
+  assert.match(g.node("dialog-text").textContent, /entità gassosa/i);
   g.press("z");
   g.press("p");
-  assert.match(g.node("dialog-text").textContent, /ricarica arma -0\.03 s/i);
+  assert.match(g.node("dialog-text").textContent, /velocità \+5%/i);
 });
 
 test("la squadra è limitata a sei e le creature in più restano nell'hangar", () => {
@@ -460,9 +462,10 @@ test("l'atlante mostra le sagome incognite e rivela solo le creature incontrate,
   const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
   g.start(); g.press("l");
   const entries = g.node("pc-actions").children.filter(node => node.dataset.pcAction?.startsWith("atlas:"));
-  assert.equal(entries.length, 20);
+  assert.equal(entries.length, 14);
   assert.ok(entries.every(node => node.disabled && node.innerHTML.includes("???")));
   assert.ok(entries.every(node => !node.innerHTML.includes("Nàkrion")));
+  assert.ok(entries.every(node => !node.innerHTML.includes("assets/creatures/")));
   g.press("l"); g.press("z");
   assert.deepEqual(g.saved().seen, ["nakrion"]);
   battleAction(g, "flee");
@@ -474,6 +477,7 @@ test("l'atlante mostra le sagome incognite e rivela solo le creature incontrate,
   clickPcAction(restored, "atlas:nakrion");
   assert.match(restored.node("dialog-text").textContent, /HP base: 80.*1–20 HP/);
   assert.match(restored.node("dialog-text").textContent, /Ombra Differita/);
+  assert.ok(restored.node("battle-scene").hidden);
 });
 
 test("il combattimento a turni richiede una creatura indebolita prima di consumare la capsula", () => {
@@ -725,7 +729,7 @@ test("ogni settore nella mappa contiene due o tre pianeti e un satellite", () =>
   }
 });
 
-test("nessuna creatura nello spazio e una sola creatura per pianeta", () => {
+test("nessuna creatura nello spazio e al massimo una creatura attiva per pianeta", () => {
   const space = game(fixture("space", 1690, 720));
   space.start(); space.press("z");
   assert.notEqual(space.node("dialog-kicker").textContent, "INCONTRO · COMBATTIMENTO A TURNI");
@@ -739,12 +743,43 @@ test("nessuna creatura nello spazio e una sola creatura per pianeta", () => {
     ["tenebra", "abisso", "cuspide"], ["albedo", "abisso", "veli"], ["caligo", "abisso", "marea"],
     ["sutura", "abisso", "ferrite"], ["esca", "abisso", "troll"]
   ];
+  const selected = new Set(["nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum", "grumoth", "thessyr", "khepruun", "zalmyr", "veli", "troll"]);
   for (const [id, system, creature] of assignments) {
     const g = game(planetFixture(id, system));
     g.start();
-    assert.equal(g.node("minimap").children.flatMap(tile => tile.children || []).filter(item => item.className === "map-marker creature").length, 1, id);
-    g.press("z");
-    assert.ok(g.saved().seen.includes(creature), `${id}: ${creature}`);
+    const active = selected.has(creature);
+    assert.equal(g.node("minimap").children.flatMap(tile => tile.children || []).filter(item => item.className === "map-marker creature").length, Number(active), id);
+    if (active) {
+      g.press("z");
+      assert.ok(g.saved().seen.includes(creature), `${id}: ${creature}`);
+      assert.equal(g.node("battle-scene").hidden, false);
+      assert.equal(g.node("battle-scene").dataset.opponent, creature);
+    }
+  }
+});
+
+test("Velox e il troll hanno il nome e il concept approvati", () => {
+  const legacy = game(fixture("space", 800, 1000, { creatures: ["veli", "troll"], team: ["veli", "troll"] }));
+  legacy.start(); legacy.press("l");
+  assert.match(legacy.node("dialog-text").textContent, /14 creature attive/i);
+  const velox = legacy.node("pc-actions").children.find(node => node.dataset.pcAction === "atlas:veli");
+  assert.match(velox.innerHTML, /Velox/);
+  clickPcAction(legacy, "atlas:veli");
+  assert.equal(legacy.node("dialog-title").textContent, "Velox");
+  clickPcAction(legacy, "atlas");
+  clickPcAction(legacy, "atlas:troll");
+  assert.equal(legacy.node("dialog-title").textContent, "Troll gigante e stupido");
+});
+
+test("ogni creatura attiva ha una sprite PNG trasparente a risoluzione piena", () => {
+  const files = ["nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum",
+    "grumoth", "thessyr", "khepruun", "zalmyr", "velox", "troll-gigante"];
+  for (const file of files) {
+    const png = fs.readFileSync(path.join(__dirname, "..", "assets", "creatures", `${file}.png`));
+    assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], file);
+    assert.equal(png.readUInt32BE(16), 256, file);
+    assert.equal(png.readUInt32BE(20), 256, file);
+    assert.equal(png.readUInt8(25), 6, `${file} must retain alpha transparency`);
   }
 });
 
