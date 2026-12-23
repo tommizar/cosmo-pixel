@@ -21,7 +21,7 @@
   ];
   const planetSigns = [
     { x: 860, y: 1130, title: "Verdalia · zona di atterraggio", text: "Biosfera temperata con flora fotoluminescente e depositi di silicati: le emissioni locali non risultano letali alla telemetria.\n\n«Non letali» non significa commestibili. Se quel muschio mi lecca, gli sparo in faccia." },
-    { x: 420, y: 480, title: "Discarica Puzzolente", text: "Distretto di decomposizione entropica: la materia organica completa il ciclo ontologico in aerosol metanogeni e residui minerali.\n\nLa vita si trasforma, la puzza resta. Che fogna di merda." },
+    { x: 420, y: 480, title: "Discarica Puzzolente", text: "Distretto di decomposizione entropica: i residui organici attraversano un ciclo di volatilizzazione metanogenica permanente.\n\nPiuttosto che attraversare questa fogna, mi siedo su un palo e giro l'universo col cartello in culo." },
     { x: 1510, y: 500, title: "Foresta Frizzante", text: "Flora fotosintetica a luminescenza intermittente; le sacche gassose indicano una complessa simbiosi microbica.\n\nLa foresta respira, brilla e scoreggia. Finalmente qualcuno che capisce l'arte dell'accoglienza." },
     { x: 1470, y: 1530, title: "Palude Appiccicosa", text: "Fango colloidale ricco di polimeri organici: ogni passo genera una risonanza viscosa misurabile dagli stivali.\n\nIl pianeta sta cercando di inghiottirmi. Almeno lui ha avuto il buon gusto di non chiedere il consenso al mio portafoglio." }
   ];
@@ -58,8 +58,56 @@
     { id: "ferrite", name: "Ferrite senziente", world: "planet", x: 480, y: 1420, color: "#db966f", lore: "collettivo metallico che riorganizza la propria struttura in risposta al calore", reaction: "Un rottame con ambizioni. Questa sì che è una carriera.", bonus: { bulletSpeed: 30 }, bonusText: "Velocità proiettili +30" },
     { id: "troll", name: "Troll di palude", world: "planet", x: 1670, y: 1600, color: "#d1a2e8", lore: "macro-organismo a matrice mucopolimerica e metabolismo isotopico", reaction: "La sua secrezione è ovunque. Che schifo di lavoro.", bonus: { captureRange: 18 }, bonusText: "Portata cattura +18" }
   ];
+  // The original roster remains available for existing saves and encounters.
+  const atlasSpecies = [
+    { id:"nakrion", name:"Nàkrion", world:"planet", x:1250, y:1660, hp:80, threshold:20, color:"#a8edba", habitat:"Palude di Verdalia", form:"Sciame sub-cellulare: un'ombra immensa si muove in ritardo.", move:"Ombra Differita", weakness:"impulso ottico", bonus:{captureRange:10}, bonusText:"Portata cattura +10", lore:"Una colonia senza individuo: la telemetria rileva soltanto il ritardo ontologico della sua ombra.", reaction:"Una macchia con manie di grandezza. Mi ricorda un ex capo di merda.", art:"M12 43l9-12 8 8 7-23 9 18 11-9 9 17-11 12-15-3-12 7z M10 22l4-5 5 5-5 4z M57 15l4-5 5 5-5 4z" },
+    { id:"varkhel", name:"Varkhêl", world:"space", x:1350, y:300, hp:240, threshold:60, color:"#ad9da8", habitat:"Cintura degli asteroidi", form:"Titano-cattedrale orbitale con finestre che respirano.", move:"Volta Sepolcrale", weakness:"impulso magnetico", bonus:{speed:0.03}, bonusText:"Velocità nave +3%", lore:"Architettura post-biologica che scambia la gravità per una forma di preghiera.", reaction:"Una cattedrale che respira. Mancava solo che mi chiedesse l'offerta, cazzo.", art:"M8 57V34l8-5V18l7 5 7-17 8 17 7-5v11l9 5v23H42V42H30v15z M12 14l4-7 4 7z M52 14l4-7 4 7z" },
+    { id:"aurexis", name:"Auréxis", world:"planet", x:1740, y:300, hp:120, threshold:30, color:"#ffe29e", habitat:"Foresta Frizzante", form:"Fenice di quarzo e anelli di luce; le ombre si spezzano al battito.", move:"Eclissi di Vetro", weakness:"impulso ottico", bonus:{fireRate:0.02}, bonusText:"Ricarica arma -0,02 s", lore:"Ontologia fotonica autocorrettiva: la morte termica è trattata come un errore di sintassi.", reaction:"Bella da mozzare il fiato. Se mi riga lo scafo, però, la frullo.", art:"M36 8l7 13 19-9-9 19 14 2-23 8-8 20-8-20L5 33l14-2-9-19 19 9z M36 2l3 5-3 5-3-5z" },
+    { id:"dromm", name:"Dromm", world:"planet", x:260, y:730, hp:160, threshold:40, color:"#e4a77d", habitat:"Discarica Puzzolente", form:"Relitto cyborg: un cuore biologico pulsa fuori dalla corazza.", move:"Scafo Vicario", weakness:"impulso magnetico", bonus:{bulletSpeed:25}, bonusText:"Velocità proiettili +25", lore:"Il relitto conserva un cuore biologico, sebbene nessun registro ammetta che la nave fosse viva.", reaction:"Un rottame col cuore in vista. Più sentimentale di me, porca miseria.", art:"M8 25l12-12 8 6 8-9 10 9 10-4 9 14-7 23-19 7-21-6z M28 35l8-8 8 8-8 11z" },
+    { id:"ishkara", name:"Ishkàra", world:"planet", x:590, y:1050, hp:140, threshold:35, color:"#d0a6ed", habitat:"Colline di Verdalia", form:"Chimera a sei arti, con tre profili sovrapposti nel tempo.", move:"Tre Quarti di Realtà", weakness:"sensore causale", bonus:{fireRate:0.01}, bonusText:"Ricarica arma -0,01 s", lore:"Tre proiezioni anatomiche competono per il medesimo volume. Nessuna possiede priorità ontologica.", reaction:"Tre facce e nessuna mi piace. Finalmente un appuntamento onesto.", art:"M12 30l9-15 9 7 6-15 7 15 9-7 9 15-8 14 8 13-13-7-12 10-12-10-13 7 8-13z" },
+    { id:"ooblith", name:"Ooblith", world:"space", x:180, y:850, hp:100, threshold:25, color:"#92d7ed", habitat:"Nebulosa Azzurra", form:"Nube non-newtoniana le cui gocce cadono verso l'alto.", move:"Diluvio Inverso", weakness:"impulso a bassa pressione", bonus:{captureRange:12}, bonusText:"Portata cattura +12", lore:"Il fluido modifica la propria viscosità in risposta all'osservatore, invertendo la caduta apparente.", reaction:"Una pozzanghera che giudica. Che bel posto di merda.", art:"M5 42q-3-11 10-14 1-15 16-11 9-12 18-3 15-2 16 11 10 5 4 17-3 14-17 10-9 10-20 1-17 4-20-11z M20 9l4-7 4 7-4 5z M49 5l3-5 3 5-3 4z" },
+    { id:"nivorath", name:"Nivorath", world:"space", x:1720, y:1850, hp:180, threshold:45, color:"#a2e9f4", habitat:"Confine Stellare", form:"Serpente di ghiaccio con una fornace interna; l'acqua bolle e gela.", move:"Frattura Isoterma", weakness:"impulso neutro", bonus:{speed:0.05}, bonusText:"Velocità nave +5%", lore:"Due gradienti incompatibili condividono un organismo. L'equilibrio è una tregua, non una soluzione.", reaction:"Ghiaccio fuori, fuoco dentro. Come il mio ultimo appuntamento, ma meno stronzo.", art:"M8 46q3-27 21-25 16 2 14 16-2 9-12 6 7 12 21 4 10-7 3-19l10-6q11 27-16 34Q22 64 18 45l-10 8z M32 14l5-11 5 11-5 7z" },
+    { id:"velum", name:"Velùm", world:"planet", x:1750, y:740, hp:100, threshold:25, color:"#e8c9fb", habitat:"Foresta Frizzante", form:"Ali abbaglianti su cui appaiono cieli di universi inesistenti.", move:"Firmamento Apocrifo", weakness:"impulso ottico", bonus:{speed:0.04}, bonusText:"Velocità nave +4%", lore:"La rifrazione esibisce cosmi privi di coordinate. La bellezza è un errore verificabile della telemetria.", reaction:"Magnifico. Se prova a vendermi un oroscopo, gli stacco le ali.", art:"M36 60l-4-22Q9 55 5 18q18-4 27 16L36 8l4 26Q49 14 67 18q-4 37-27 20z" },
+    { id:"grumoth", name:"Grùmoth", world:"planet", x:1750, y:1390, hp:200, threshold:50, color:"#9e916f", habitat:"Palude Appiccicosa", form:"Orrore rugoso e peloso: ogni pelo sussurra una parola diversa.", move:"Coro Follicolare", weakness:"impulso sonico", bonus:{bulletSpeed:20}, bonusText:"Velocità proiettili +20", lore:"L'epidermide ospita una rete di fonazione distribuita. La coscienza non rivendica un centro.", reaction:"Sembra l'ascella di un dio morto. E adesso pure l'ascella mi parla.", art:"M5 53l5-9-4-7 8-5-3-10 10 2 3-13 8 8 6-13 6 13 8-8 3 13 10-2-3 10 8 5-4 7 5 9-12 7H17z" },
+    { id:"thessyr", name:"Thessyr", world:"space", x:1250, y:1110, hp:220, threshold:55, color:"#82c5d5", habitat:"Rotta di Verdalia", form:"Leviatano gravitazionale con satelliti incatenati alle corna.", move:"Orbita Vedova", weakness:"impulso stabilizzante", bonus:{speed:0.08}, bonusText:"Velocità nave +8%", lore:"La sua massa non descrive un corpo, ma un insieme di traiettorie costrette a ricordarlo.", reaction:"Ha pianeti sulle corna. Io non riesco nemmeno a tenere in ordine le chiavi del cazzo.", art:"M5 36q7-15 23-15l-8-13 12 8 4-12 4 12 12-8-8 13q16 0 23 15L56 49 36 61 16 49z M3 15l4-4 4 4-4 4z M61 15l4-4 4 4-4 4z" },
+    { id:"khepruun", name:"Khepruun", world:"space", x:1750, y:720, hp:130, threshold:32, color:"#dec597", habitat:"Cintura degli asteroidi", form:"Fossile ambulante le cui impronte precedono ogni movimento.", move:"Passo Preumo", weakness:"impulso cronologico", bonus:{fireRate:0.02}, bonusText:"Ricarica arma -0,02 s", lore:"Un fossile che precede la propria traccia: la causalità viene registrata, non garantita.", reaction:"Lascia impronte dal futuro. Speriamo che almeno una porti fuori da questo posto del cazzo.", art:"M15 27l9-14 8 8 4-18 4 18 8-8 9 14-5 17 8 13-15-5-9 9-9-9-15 5 8-13z" },
+    { id:"zalmyr", name:"Zàlmyr", world:"space", x:250, y:1690, hp:90, threshold:22, color:"#db97d9", habitat:"Confine della Nebulosa", form:"Parassita cristallino con denti triangolari che ruotano sui circuiti.", move:"Morso Assiomatico", weakness:"impulso isolante", bonus:{bulletSpeed:35}, bonusText:"Velocità proiettili +35", lore:"Il parassita assimila architetture di calcolo e ne sostituisce gli assiomi con strutture geometriche autoreplicanti.", reaction:"Un virus coi denti. Almeno questo stronzo si presenta prima di fotterti il computer.", art:"M36 4l9 13 15-4-4 15 13 8-13 9 4 15-15-4-9 13-9-13-15 4 4-15-13-9 13-8-4-15 15 4z M36 24l12 20H24z" }
+  ];
+  const legacySpecies = creatureSpecies.slice();
+  const legacyArt = [
+    "M36 5l8 20 18 2-13 12 4 20-17-10-17 10 4-20-13-12 18-2z",
+    "M12 23l10-11 13 8 11-9 13 12-6 15 9 14-18-3-9 11-10-11-18 3 9-14z",
+    "M10 19l17-10 26 6 11 22-12 20-30 2L8 42z",
+    "M5 38l15-9 11-19 9 19 25 9-18 7-11 15-11-15z",
+    "M7 39q6-24 29-29 23 5 29 29L53 55l-8-6-9 12-9-12-8 6z",
+    "M5 39q12-22 31-20 19-2 31 20L54 54l-9-6-9 11-9-11-9 6z",
+    "M12 15l24-8 24 8 5 24-12 18-17 7-17-7L7 39z",
+    "M8 48l5-25 11-13 12 9 12-9 11 13 5 25-13 12H21z"
+  ];
+  legacySpecies.forEach((creature, index) => {
+    creature.hp = 80; creature.threshold = 20;
+    creature.habitat = creature.world === "space" ? "Universo" : "Verdalia";
+    creature.form = creature.lore; creature.role = "Supporto"; creature.move = "Impulso biologico";
+    creature.secondary = "Attacco biologico"; creature.weakness = "impulso di stasi";
+    creature.art = legacyArt[index];
+  });
+  const secondaryMoves = ["Puntura Ionica", "Campana di Massa", "Scheggia Solare", "Bullone Cinetico", "Morso Parallattico", "Pressione Colloidale", "Coda di Brina", "Raggio Obliquo", "Stretta Dermica", "Marea di Massa", "Artiglio Fossile", "Scheggia Logica"];
+  const roles = ["Disturbo", "Difensore", "Attaccante ricorrente", "Difensore", "Evasione", "Controllo", "Attaccante termico", "Supporto rapido", "Ostacolo biologico", "Controllo gravitazionale", "Manipolazione temporale", "Sabotatore"];
+  atlasSpecies.forEach((creature, index) => { creature.secondary = secondaryMoves[index]; creature.role = roles[index]; });
+  const atlasRoster = [...atlasSpecies, ...legacySpecies];
+  creatureSpecies.push(...atlasSpecies);
   const creatureById = new Map(creatureSpecies.map(species => [species.id, species]));
-  const creatures = creatureSpecies.map(species => ({ ...species, hp: 3, maxHp: 3 }));
+  const creatures = creatureSpecies.map(species => ({ ...species, hp: species.hp || 80, maxHp: species.hp || 80 }));
+  function creatureShape(creature, seen) {
+    const fill = seen ? creature.color : "#29404a";
+    return `<path fill="${fill}" fill-rule="evenodd" ${seen ? 'stroke="#eafff8" stroke-width="1.2" stroke-linejoin="round"' : ""} d="${creature.art}"/>${seen ? '<path fill="#faffed" d="M29 33l3-3 3 3-3 3z M40 33l3-3 3 3-3 3z"/>' : ""}`;
+  }
+  const creatureImages = new Map();
+  if (typeof Image !== "undefined") for (const creature of atlasRoster) {
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">${creatureShape(creature, true)}</svg>`)}`;
+    creatureImages.set(creature.id, image);
+  }
   const MAX_TEAM = 6;
 
   function defaultSave() {
@@ -67,7 +115,7 @@
       world: "space", player: { x: 800, y: 1000 }, heading: { x: 0, y: -1 },
       visited: { space: [], planet: [] }, destroyed: [], relics: [],
       materials: { polymer: 0, metal: 0, crystal: 0, isotope: 0 },
-      capsules: 0, creatures: [], team: [], blackBox: { repaired: [] }, upgrades: []
+      capsules: 0, creatures: [], team: [], seen: [], blackBox: { repaired: [] }, upgrades: []
     }
   };
   const rocks = [];
@@ -79,7 +127,7 @@
         const reserved = world === "space"
           ? [...spaceSigns, ...distantPlanets, { x: 1080, y: 1000 }, { x: 800, y: 800 }]
           : [...planetSigns, ...relics, { x: 950, y: 1280 }];
-        reserved.push(...creatureSpecies.filter(species => species.world === world));
+        reserved.push(...legacySpecies.filter(species => species.world === world));
         if (reserved.some(place => Math.hypot(x - place.x, y - place.y) < 85)) continue;
         const material = ["polymer", "metal", "crystal", "isotope"][(row + col + i + (world === "planet" ? 1 : 0)) % 4];
         rocks.push({ id: `${world}-${row}-${col}-${i}`, world, x, y, material, size: 23 + i * 3 });
@@ -92,7 +140,7 @@
   let save = defaultSave(), storageAvailable = true, dirty = false, saveClock = 0;
   let state = "title", dialogOpen = false, blockFire = false, W = 0, H = 0, scale = 1;
   let stickPointer = null, stickX = 0, stickY = 0, boost = 0, shot = 0, last = 0, elapsed = 0, noticeUntil = 0;
-  let bullets = [], particles = [];
+  let bullets = [], particles = [], battle = null, pcSection = "all";
 
   const pcActions = document.getElementById("pc-actions");
   function warning(text) {
@@ -122,12 +170,15 @@
         dirty = true;
       }
       data.capsules ??= 0; data.creatures ??= []; data.team ??= [];
+      if (data.seen === undefined) { data.seen = [...data.creatures]; dirty = true; }
       data.blackBox ??= { repaired: [] }; data.upgrades ??= [];
       const validProgression = Number.isSafeInteger(data.capsules) && data.capsules >= 0 &&
         Array.isArray(data.creatures) && new Set(data.creatures).size === data.creatures.length &&
         data.creatures.every(id => creatureById.has(id)) &&
         Array.isArray(data.team) && data.team.length <= MAX_TEAM && new Set(data.team).size === data.team.length &&
         data.team.every(id => data.creatures.includes(id)) &&
+        Array.isArray(data.seen) && new Set(data.seen).size === data.seen.length &&
+        data.seen.every(id => creatureById.has(id)) && data.creatures.every(id => data.seen.includes(id)) &&
         data.blackBox && Array.isArray(data.blackBox.repaired) &&
         new Set(data.blackBox.repaired).size === data.blackBox.repaired.length &&
         data.blackBox.repaired.every(id => blackBoxModules.some(module => module.id === id)) &&
@@ -173,11 +224,36 @@
     const current = cellAt(save.player.x, save.player.y);
     minimap.replaceChildren(...Array.from({ length: 16 }, (_, index) => {
       const tile = document.createElement("span");
-      if (save.visited[save.world].includes(index)) tile.classList.add("visited");
-      if (index === current) tile.classList.add("current");
+      const visited = save.visited[save.world].includes(index);
+      if (visited) {
+        tile.classList.add("visited");
+        const places = [
+          ...(save.world === "space" ? spaceSigns : planetSigns).map(item => ({ ...item, type: "sign", label: "Cartello" })),
+          ...(save.world === "space" ? [{ x:1080, y:1000, type:"planet", label:"Verdalia" }, ...distantPlanets.map(item => ({ ...item, type:"planet", label:item.name }))] : [{ x:950, y:1280, type:"planet", label:"Nave" }]),
+          ...(save.world === "planet" ? relics.filter(item => !save.relics.includes(item.id)).map(item => ({ ...item, type:"relic", label:"Reliquia" })) : []),
+          ...creatures.filter(item => item.world === save.world && !save.creatures.includes(item.id)).map(item => ({ ...item, type:"creature", label:"Creatura" })),
+          ...rocks.filter(item => item.world === save.world && !save.destroyed.includes(item.id)).map(item => ({ ...item, type:"resource", label:"Materiali" }))
+        ].filter(item => cellAt(item.x, item.y) === index);
+        tile.setAttribute("aria-label", places.length ? places.map(item => item.label).filter((label, i, all) => all.indexOf(label) === i).join(", ") : "Nessun riferimento");
+        for (const place of places) {
+          const marker = document.createElement("i");
+          marker.className = `map-marker ${place.type}`;
+          marker.style.left = `${(place.x % CELL) / CELL * 100}%`;
+          marker.style.top = `${(place.y % CELL) / CELL * 100}%`;
+          tile.append(marker);
+        }
+      }
+      if (index === current) {
+        tile.classList.add("current");
+        const player = document.createElement("i");
+        player.id = "map-player"; player.className = "map-player";
+        player.style.left = `${(save.player.x % CELL) / CELL * 100}%`;
+        player.style.top = `${(save.player.y % CELL) / CELL * 100}%`;
+        tile.append(player);
+      }
       return tile;
     }));
-    minimap.setAttribute("aria-label", `Mappa: ${percent(save.world)}% esplorato. Casella gialla: posizione attuale.`);
+    minimap.setAttribute("aria-label", `Mappa: ${percent(save.world)}% esplorato. Giallo: posizione; rosa: creatura; bianco: cartello; viola: reliquia; verde: materiali; azzurro: pianeta o nave.`);
   }
   function discover() {
     const cell = cellAt(save.player.x, save.player.y);
@@ -186,15 +262,21 @@
     }
   }
   function flash(text) { notice.textContent = text; notice.hidden = false; noticeUntil = elapsed + 3.5; }
+  function resetDialogScroll() {
+    const card = document.querySelector(".dialog-card");
+    if (card) card.scrollTop = 0;
+  }
   function openDialog(kicker, title, text) {
-    resetJoystick(); dialogOpen = true; blockFire = true;
+    resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
+    dialog.classList.remove("battle-mode");
+    document.getElementById("dialog-close").hidden = false;
     pcActions.hidden = true;
     document.getElementById("dialog-kicker").textContent = kicker;
     document.getElementById("dialog-title").textContent = title;
     document.getElementById("dialog-text").textContent = text;
     dialog.hidden = false;
   }
-  function closeDialog() { dialogOpen = false; dialog.hidden = true; pcActions.hidden = true; blockFire = true; }
+  function closeDialog() { battle = null; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode"); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true; }
   function nearby() {
     const p = save.player;
     const choices = (save.world === "space" ? spaceSigns : planetSigns).map(sign => ({ ...sign, kind: "sign", distance: Math.hypot(p.x - sign.x, p.y - sign.y), range: 95 }));
@@ -247,7 +329,7 @@
       ...blackBoxModules.map(module => `${repaired.has(module.id) ? "RIPRISTINATO" : "DANNEGGIATO"} · ${module.name} · ${materialTypes[module.material].category}: ${save.materials[module.material]}/10`),
       "",
       "RIMAPPATURA DEI DATI DEL PASSATO",
-      ...shipUpgrades.map((upgrade, index) => `${index + 1}. ${upgrade.name} — ${upgrade.effect}`),
+      ...shipUpgrades.map((upgrade, index) => `${["●", "├─", "└─"][index]} ${upgrade.name} — ${upgrade.effect}${save.upgrades.includes(upgrade.id) ? " · installato" : ""}`),
       "",
       "LOG SBLOCCATI",
       ...(logs.length ? logs : ["Nessun log ripristinato. La scatola nera tace, con la grazia di un cadavere."]),
@@ -263,20 +345,30 @@
     return button;
   }
   function renderPc() {
+    pcActions.className = "pc-actions";
     document.getElementById("dialog-text").textContent = pcText();
     const buttons = [
-      pcButton(`FABBRICA CAPSULA · 1 ${materialTypes.polymer.name} + 1 ${materialTypes.metal.name}`, "craft", !canAfford({ polymer: 1, metal: 1 }))
+      pcButton("ATLANTE DELLE CREATURE", "atlas"),
+      pcButton("SCATOLA NERA E LOG", "section:blackbox"),
+      pcButton("ALBERO DI STRUTTURA", "section:tree"),
+      pcButton("SQUADRA E HANGAR", "section:team"),
+      pcButton("MOSTRA TUTTO", "section:all")
     ];
-    for (const module of blackBoxModules) {
+    if (pcSection === "all" || pcSection === "team") buttons.push(
+      pcButton(`FABBRICA CAPSULA · 1 ${materialTypes.polymer.name} + 1 ${materialTypes.metal.name}`, "craft", !canAfford({ polymer: 1, metal: 1 }))
+    );
+    if (pcSection === "all" || pcSection === "blackbox") for (const module of blackBoxModules) {
       const repaired = save.blackBox.repaired.includes(module.id);
       buttons.push(pcButton(`RIPRISTINA · ${module.name}`, `repair:${module.id}`, repaired || save.materials[module.material] < 10));
     }
-    for (const upgrade of shipUpgrades) {
+    if (pcSection === "all" || pcSection === "tree") for (const upgrade of shipUpgrades) {
       const installed = save.upgrades.includes(upgrade.id);
       const unlocked = upgrade.requires.every(id => save.upgrades.includes(id));
-      buttons.push(pcButton(`INSTALLA · ${upgrade.name}`, `upgrade:${upgrade.id}`, installed || !unlocked || !canAfford(upgrade.cost)));
+      const costs = Object.entries(upgrade.cost).map(([key, amount]) => `${amount} ${materialTypes[key].name}`).join(" + ");
+      const requirement = upgrade.requires.length ? ` · richiede ${upgrade.requires.map(id => shipUpgrades.find(entry => entry.id === id).name).join(", ")}` : "";
+      buttons.push(pcButton(`${installed ? "INSTALLATO" : "INSTALLA"} · ${upgrade.name} · ${costs}${requirement}`, `upgrade:${upgrade.id}`, installed || !unlocked || !canAfford(upgrade.cost)));
     }
-    for (const id of save.creatures) {
+    if (pcSection === "all" || pcSection === "team") for (const id of save.creatures) {
       const active = save.team.includes(id);
       const creature = creatureById.get(id);
       buttons.push(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name}`, `team:${id}`, !active && save.team.length >= MAX_TEAM));
@@ -284,12 +376,17 @@
     pcActions.replaceChildren(...buttons);
   }
   function openPc() {
-    resetJoystick(); dialogOpen = true; blockFire = true;
+    resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
+    pcSection = "all";
     document.getElementById("dialog-kicker").textContent = "TERMINALE DI BORDO";
     document.getElementById("dialog-title").textContent = "PC di bordo";
     dialog.hidden = false; pcActions.hidden = false; renderPc();
   }
   function performPcAction(action) {
+    if (action === "atlas") { openAtlas(); return; }
+    if (action === "pc") { openPc(); return; }
+    if (action.startsWith("section:")) { pcSection = action.slice(8); renderPc(); return; }
+    if (action.startsWith("atlas:")) { showAtlasEntry(action.slice(6)); return; }
     if (action === "craft" && canAfford({ polymer: 1, metal: 1 })) {
       spend({ polymer: 1, metal: 1 }); save.capsules++;
     } else if (action.startsWith("repair:")) {
@@ -310,23 +407,166 @@
     }
     dirty = true; persist(); renderPc();
   }
+  function creatureArt(creature, seen) {
+    return `<svg viewBox="0 0 72 72" aria-hidden="true" class="creature-art ${seen ? "" : "unknown"}" style="color:${seen ? creature.color : "#29404a"}">${creatureShape(creature, seen)}</svg>`;
+  }
+  function openAtlas() {
+    resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true; battle = null;
+    pcActions.className = "pc-actions atlas-grid";
+    document.getElementById("dialog-kicker").textContent = "ARCHIVIO BIOLOGICO";
+    document.getElementById("dialog-title").textContent = `Atlante · ${atlasRoster.filter(item => save.seen.includes(item.id)).length}/${atlasRoster.length}`;
+    document.getElementById("dialog-text").textContent = `${atlasRoster.filter(item => save.seen.includes(item.id)).length}/${atlasRoster.length} creature incontrate. Le ombre restano incognite fino all'incontro.`;
+    const buttons = [pcButton("TORNA AL PC", "pc")];
+    for (const creature of atlasRoster) {
+      const seen = save.seen.includes(creature.id);
+      const button = pcButton("", `atlas:${creature.id}`, !seen);
+      button.className = "atlas-entry";
+      button.innerHTML = `${creatureArt(creature, seen)}<span>${seen ? creature.name : "???"}</span>`;
+      button.setAttribute("aria-label", seen ? `Scheda ${creature.name}` : "Creatura sconosciuta");
+      buttons.push(button);
+    }
+    dialog.hidden = false; pcActions.hidden = false; pcActions.replaceChildren(...buttons);
+  }
+  function showAtlasEntry(id) {
+    const creature = creatureById.get(id);
+    if (!creature || !creature.art || !save.seen.includes(id)) return;
+    resetDialogScroll();
+    document.getElementById("dialog-title").textContent = creature.name;
+    const location = save.creatures.includes(id) ? (save.team.includes(id) ? "Squadra attiva" : "Hangar") : "Incontrata";
+    document.getElementById("dialog-text").textContent = `${location} · ${creature.habitat}\n${creature.form}\n\nRuolo: ${creature.role}\nHP base: ${creature.hp} · cattura: 1–${creature.threshold} HP\nMossa firma: ${creature.move}\nMossa secondaria: ${creature.secondary}\nDebolezza: ${creature.weakness}\nBonus attivo: ${creature.bonusText}\n\nATLANTE · ${creature.lore}\n\n«${creature.reaction}»`;
+    pcActions.className = "pc-actions";
+    const portrait = document.createElement("div");
+    portrait.className = "atlas-portrait"; portrait.innerHTML = creatureArt(creature, true);
+    pcActions.replaceChildren(pcButton("TORNA ALL'ATLANTE", "atlas"), portrait);
+  }
   function nearbyCreature() {
     const p = save.player;
-    return creatures.filter(creature => creature.world === save.world && creature.hp > 0 && !save.creatures.includes(creature.id))
+    return creatures.filter(creature => creature.world === save.world && !save.creatures.includes(creature.id))
       .map(creature => ({ creature, distance: Math.hypot(p.x - creature.x, p.y - creature.y) }))
       .filter(item => item.distance <= 90 + activeBonuses().captureRange)
       .sort((a, b) => a.distance - b.distance)[0];
   }
   function captureCreature() {
+    if (battle) { battleAction("capture"); return; }
     const nearby = nearbyCreature();
     if (!nearby) { flash("TELEMETRIA · Nessuna creatura in portata. Per una volta, il vuoto non è una metafora."); return; }
-    const { creature } = nearby;
-    if (creature.hp > 1) { flash(`${creature.name} · schermatura biologica instabile. Indeboliscila prima: la capsula non è un cazzo di lazo.`); return; }
-    if (save.capsules < 1) { flash("CAPSULE: 0 · Il PC può fabbricarne una con un idrogel e un frammento di scafo."); return; }
-    save.capsules--; save.creatures.push(creature.id); creature.hp = 0;
-    if (save.team.length < MAX_TEAM) save.team.push(creature.id);
-    dirty = true; persist();
-    flash(`${creature.name} · ${creature.lore}.\n«${creature.reaction}»`);
+    startBattle(nearby.creature);
+  }
+  function battleButton(text, action) {
+    const button = document.createElement("button");
+    button.className = "pc-action"; button.textContent = text; button.dataset.battleAction = action;
+    button.addEventListener("click", () => battleAction(action));
+    return button;
+  }
+  function renderBattle(message) {
+    const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
+    const fighter = battle.fighter ? creatureById.get(battle.fighter) : null;
+    pcActions.className = "pc-actions";
+    document.getElementById("dialog-kicker").textContent = "INCONTRO · COMBATTIMENTO A TURNI";
+    document.getElementById("dialog-title").textContent = creature.name;
+    const allyStatus = fighter
+      ? `In campo: ${fighter.name} · ${battle.teamHp[fighter.id]}/${fighter.hp || 80} HP`
+      : `Nave: ${battle.shipHp}/100 HP`;
+    document.getElementById("dialog-text").textContent = `${message}\n\n${creature.name}: ${battle.hp}/${creature.maxHp} HP\n${allyStatus}\nSoglia di cattura: 1–${threshold} HP · Capsule: ${save.capsules}\nDebolezza: ${creature.weakness || "impulso di stasi"}${battle.window ? " · FINESTRA APERTA" : " · attendi la mossa firma"}`;
+    const actions = [];
+    if (creature.art) {
+      const portrait = document.createElement("div"); portrait.className = "atlas-portrait";
+      portrait.innerHTML = creatureArt(creature, true); actions.push(portrait);
+    }
+    actions.push(battleButton("ATTACCO · danno elevato", "attack"));
+    if (fighter) actions.push(battleButton(`${fighter.move || "Impulso biologico"} · mossa alleata`, "allymove"));
+    actions.push(
+      battleButton("IMPULSO · sfrutta la debolezza senza KO", "weak"),
+      battleButton("CAPSULA · cattura sotto soglia", "capture"),
+      battleButton("FUGGI", "flee"));
+    for (const id of save.team) if (id !== battle.fighter && battle.teamHp[id] > 0) {
+      actions.push(battleButton(`CAMBIA · ${creatureById.get(id).name} (${battle.teamHp[id]} HP)`, `switch:${id}`));
+    }
+    pcActions.replaceChildren(...actions);
+  }
+  function startBattle(creature) {
+    if (dialogOpen || save.creatures.includes(creature.id)) return;
+    if (!save.seen.includes(creature.id)) { save.seen.push(creature.id); dirty = true; persist(); }
+    resetJoystick(); resetDialogScroll(); bullets = []; blockFire = true; dialogOpen = true; dialog.hidden = false; pcActions.hidden = false; dialog.classList.add("battle-mode");
+    document.getElementById("dialog-close").hidden = true;
+    const teamHp = Object.fromEntries(save.team.map(id => [id, creatureById.get(id).hp || 80]));
+    battle = { creature, hp: creature.maxHp, shipHp: 100, teamHp, fighter: save.team[0] || null, turn: 0, window: false, revived: false, guard: false, hinder: false, allyGuard: false, allyBoost: false };
+    renderBattle(`${creature.lore}\n${battle.fighter ? "La tua squadra combatte a turni." : "La nave può combattere anche senza creature in squadra."}`);
+  }
+  function enemyTurn(message) {
+    if (!battle) return;
+    const creature = battle.creature;
+    battle.turn++;
+    battle.window = battle.turn % 2 === 1;
+    const tough = ["varkhel", "nivorath", "grumoth", "thessyr"].includes(creature.id);
+    let damage = battle.window ? (tough ? 18 : 12) : (tough ? 12 : 9);
+    if (battle.allyGuard) { damage = Math.ceil(damage / 2); battle.allyGuard = false; }
+    if (battle.fighter) battle.teamHp[battle.fighter] = Math.max(0, battle.teamHp[battle.fighter] - damage);
+    else battle.shipHp = Math.max(0, battle.shipHp - damage);
+    let effect = "";
+    if (battle.window && ["varkhel", "ishkara", "dromm"].includes(creature.id)) { battle.guard = true; effect = " La creatura protegge il prossimo attacco."; }
+    if (battle.window && ["nakrion", "grumoth", "zalmyr"].includes(creature.id)) { battle.hinder = true; effect = " Il prossimo attacco della nave è indebolito."; }
+    let action = battle.window ? `${creature.move || "Impulso biologico"}: ${damage} danni e debolezza esposta.${effect}` : `${creature.secondary || "Attacco biologico"}: ${damage} danni.`;
+    if (battle.fighter && battle.teamHp[battle.fighter] === 0) {
+      const fainted = creatureById.get(battle.fighter).name;
+      battle.fighter = save.team.find(id => battle.teamHp[id] > 0) || null;
+      action += ` ${fainted} è KO.${battle.fighter ? ` Entra ${creatureById.get(battle.fighter).name}.` : ""}`;
+      if (!battle.fighter) battle.shipHp = 0;
+    }
+    if (battle.shipHp === 0) {
+      battle = null;
+      openDialog("SCONFITTA", "Ritirata d'emergenza", "La nave o la squadra è stata respinta. I progressi sono salvi e la creatura può essere affrontata di nuovo.");
+    } else renderBattle(`${message}\n${action}`);
+  }
+  function battleAction(action) {
+    if (!battle) return;
+    const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
+    if (action === "flee") { closeDialog(); flash("Ritirata completata. La creatura resta nel settore."); return; }
+    if (action.startsWith("switch:")) {
+      const id = action.slice(7);
+      if (!save.team.includes(id) || id === battle.fighter || !battle.teamHp[id]) return;
+      battle.fighter = id; enemyTurn(`Entra in campo ${creatureById.get(id).name}.`); return;
+    }
+    if (action === "capture") {
+      if (battle.hp > threshold || battle.hp <= 0) { renderBattle("La creatura non è nella zona di cattura: nessuna capsula consumata."); return; }
+      if (save.capsules < 1) { renderBattle("Capsule esaurite. Fabbricane una nel PC con idrogel e frammenti di scafo."); return; }
+      save.capsules--; save.creatures.push(creature.id);
+      if (save.team.length < MAX_TEAM) save.team.push(creature.id);
+      dirty = true; persist(); updateHud(); battle = null;
+      openDialog("CATTURA RIUSCITA", creature.name, `${creature.lore.replace(/\.$/, "")}.\n\n«${creature.reaction}»\n\n${save.team.includes(creature.id) ? "Assegnata alla squadra attiva." : "Trasferita nell'hangar."}`);
+      return;
+    }
+    if (action === "weak") {
+      if (!battle.window) { renderBattle("La debolezza non è esposta: attendi la prossima mossa firma."); return; }
+      battle.hp = Math.min(battle.hp, threshold); battle.guard = false; battle.hinder = false;
+      enemyTurn(`${creature.weakness || "Impulso di stasi"}: bersaglio stabilizzato senza KO.`); return;
+    }
+    if (action !== "attack" && action !== "allymove") return;
+    if (action === "allymove" && !battle.fighter) return;
+    const fighter = battle.fighter ? creatureById.get(battle.fighter) : null;
+    const guarded = battle.guard || battle.hinder;
+    let damage = Math.ceil(creature.maxHp * (action === "allymove" ? .15 : battle.allyBoost ? .4 : .3) * (guarded ? .5 : 1));
+    battle.allyBoost = false;
+    let allyEffect = "";
+    if (action === "allymove") {
+      if (["varkhel", "dromm", "nakrion", "grumoth", "zalmyr"].includes(fighter.id)) {
+        battle.allyGuard = true; allyEffect = " Il prossimo colpo nemico è dimezzato.";
+      } else {
+        battle.allyBoost = true; allyEffect = " Il prossimo attacco alleato è potenziato.";
+      }
+    }
+    battle.guard = false; battle.hinder = false;
+    battle.hp = Math.max(0, battle.hp - damage);
+    if (battle.hp === 0) {
+      if (creature.id === "aurexis" && !battle.revived) {
+        battle.revived = true; battle.hp = Math.ceil(creature.maxHp * .4);
+        enemyTurn("Auréxis rinasce una volta dalle schegge di quarzo."); return;
+      }
+      battle = null;
+      openDialog("CREATURA KO", creature.name, "La creatura è fuori combattimento e non può essere catturata. Tornerà disponibile per un nuovo incontro.");
+      return;
+    }
+    enemyTurn(`${action === "allymove" ? fighter.move || "Impulso biologico" : "Attacco"}: ${damage} danni.${allyEffect} Un colpo troppo forte può causare KO.`);
   }
   function openInventory() {
     const active = save.team.map(id => creatureById.get(id).name);
@@ -335,14 +575,18 @@
     openDialog("STIVA", "Inventario", `${resourceLines()}\n\nCapsule di cattura: ${save.capsules}\nSquadra attiva (${active.length}/${MAX_TEAM}): ${active.join(", ") || "vuota"}\nHangar: ${hangar.join(", ") || "vuoto"}\n\nScatola Nera: ${repaired}/${blackBoxModules.length} moduli ripristinati\nPotenziamenti installati: ${save.upgrades.length}/${shipUpgrades.length}\nReliquie: ${save.relics.length ? relics.filter(item => save.relics.includes(item.id)).map(item => item.title).join(", ") : "nessuna"}\n\nQuattro categorie di risorse, sei posti in squadra e ancora nessun dannato cassetto per la roba.`);
   }
   function act() {
-    if (dialogOpen) { closeDialog(); return; }
+    if (dialogOpen) { if (!battle) closeDialog(); return; }
     const item = nearby();
-    if (!item) { blockFire = false; fire(); return; }
+    if (!item) {
+      const target = nearbyCreature();
+      if (target) { startBattle(target.creature); return; }
+      blockFire = false; fire(); return;
+    }
     blockFire = true;
     if (item.kind === "sign") openDialog("CARTELLO", item.title, item.text);
     if (item.kind === "distant") openDialog("PIANETA SCOPERTO", item.name, item.text);
     if (item.kind === "relic") {
-      save.relics.push(item.id); dirty = true; persist();
+      save.relics.push(item.id); dirty = true; persist(); updateHud();
       openDialog("RELIQUIA TROVATA", item.title, item.text + "\n\nIn stiva. La sua funzione resta un mistero, come il motivo per cui mi porto dietro questa roba.");
     }
     if (item.kind === "planet" || item.kind === "ship") {
@@ -367,12 +611,14 @@
       return;
     }
     if (state !== "playing") return;
+    if (battle) { if (control === "capture") battleAction("capture"); return; }
     if (control === "a") act();
     else if (control === "capture" && !dialogOpen) captureCreature();
     else if (control === "pc") {
       if (dialogOpen) closeDialog();
       else openPc();
     }
+    else if (control === "atlas") { if (dialogOpen) closeDialog(); else openAtlas(); }
     else if (control === "select") {
       if (dialogOpen) closeDialog();
       else openInventory();
@@ -431,7 +677,7 @@
     };
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, end);
   });
-  const keyMap = { ArrowUp:"up", w:"up", ArrowDown:"down", s:"down", ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right", z:"a", x:"b", c:"capture", p:"pc", Enter:"start", Shift:"select" };
+  const keyMap = { ArrowUp:"up", w:"up", ArrowDown:"down", s:"down", ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right", z:"a", x:"b", c:"capture", p:"pc", l:"atlas", Enter:"start", Shift:"select" };
   window.addEventListener("keydown", event => {
     const control = keyMap[event.key]; if (!control) return;
     event.preventDefault(); if (!activeKeys.has(event.key)) { activeKeys.add(event.key); acquire(control, keys); }
@@ -474,11 +720,13 @@
       save.player.x = Math.max(25, Math.min(SIZE - 25, save.player.x + dx * speed * dt));
       save.player.y = Math.max(25, Math.min(SIZE - 25, save.player.y + dy * speed * dt));
       save.heading = { x: dx / magnitude, y: dy / magnitude }; dirty = true; discover();
+      const marker = document.getElementById("map-player");
+      if (marker) { marker.style.left = `${(save.player.x % CELL) / CELL * 100}%`; marker.style.top = `${(save.player.y % CELL) / CELL * 100}%`; }
     }
     const item = nearby(), target = nearbyCreature();
     interaction.hidden = !item && !target;
     if (item) interaction.textContent = `A · ${item.kind === "sign" ? "LEGGI CARTELLO" : item.kind === "relic" ? "RACCOGLI RELIQUIA" : item.title}`;
-    else if (target) interaction.textContent = target.creature.hp > 1 ? `A · INDEBOLISCI ${target.creature.name}` : `C · CATTURA ${target.creature.name}`;
+    else if (target) interaction.textContent = `A · AFFRONTA ${save.seen.includes(target.creature.id) ? target.creature.name : "???"}`;
     if (held.has("a") && !blockFire && !item) fire();
     for (const bullet of bullets) {
       bullet.x += bullet.vx * dt; bullet.y += bullet.vy * dt; bullet.life -= dt;
@@ -487,7 +735,7 @@
         if (Math.hypot(bullet.x - rock.x, bullet.y - rock.y) < rock.size + 5) {
           bullet.life = 0; save.destroyed.push(rock.id);
           const resource = rock.material;
-          save.materials[resource]++; dirty = true; persist();
+          save.materials[resource]++; dirty = true; persist(); updateHud();
           burst(rock.x, rock.y, materialTypes[resource].color);
           const found = materialTypes[resource];
           flash(`+1 ${found.category} · ${found.name}: ${found.lore}.\n«${found.reaction}»`); break;
@@ -495,14 +743,13 @@
       }
       if (bullet.life <= 0) continue;
       for (const creature of creatures) {
-        if (creature.world !== save.world || creature.hp <= 1 || save.creatures.includes(creature.id)) continue;
+        if (creature.world !== save.world || save.creatures.includes(creature.id)) continue;
         if (Math.hypot(bullet.x - creature.x, bullet.y - creature.y) < 27) {
-          bullet.life = 0; creature.hp = 1;
-          burst(creature.x, creature.y, creature.color);
-          flash(`${creature.name} · integrità biometrica ridotta. Premi C con una capsula: prova a non mancare il bersaglio, fenomeno.`);
+          bullet.life = 0; startBattle(creature);
           break;
         }
       }
+      if (dialogOpen) break;
     }
     bullets = bullets.filter(b => b.life > 0);
     for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
@@ -556,12 +803,14 @@
   function drawCreature(creature) {
     ctx.save(); ctx.translate(creature.x, creature.y);
     ctx.shadowColor = creature.color; ctx.shadowBlur = 14;
-    circle(0, 0, 22, creature.color);
-    circle(-12, -9, 8, creature.color); circle(12, -9, 8, creature.color);
-    ctx.shadowBlur = 0; circle(-7, -3, 3, "#17313b"); circle(7, -3, 3, "#17313b");
-    ctx.fillStyle = "#17313b"; ctx.fillRect(-18, -35, 36, 5);
-    ctx.fillStyle = "#9effa6"; ctx.fillRect(-18, -35, 36 * creature.hp / creature.maxHp, 5);
-    ctx.restore(); label(creature.name.toUpperCase(), creature.x, creature.y - 43, creature.color);
+    const image = creatureImages.get(creature.id);
+    if (image && image.complete && image.naturalWidth) ctx.drawImage(image, -30, -30, 60, 60);
+    else {
+      circle(0, 0, 22, creature.color);
+      circle(-12, -9, 8, creature.color); circle(12, -9, 8, creature.color);
+      ctx.shadowBlur = 0; circle(-7, -3, 3, "#17313b"); circle(7, -3, 3, "#17313b");
+    }
+    ctx.restore(); label(save.seen.includes(creature.id) ? creature.name.toUpperCase() : "???", creature.x, creature.y - 43, creature.color);
   }
   function drawWorld() {
     const cameraX = save.player.x - W / 2, cameraY = save.player.y - H * .48;

@@ -29,7 +29,7 @@ function game(initial, shared = {}) {
     addEventListener(type, fn) { this.listeners.set(type, fn); }
     setAttribute(name, value) { this[name] = value; }
     replaceChildren(...children) { this.children = children; }
-    append() {}
+    append(...children) { this.children = [...(this.children || []), ...children]; }
     hasPointerCapture() { return false; }
     getBoundingClientRect() { return { left: 0, top: 0, width: 114, height: 114 }; }
   }
@@ -69,6 +69,11 @@ function game(initial, shared = {}) {
 function clickPcAction(g, action) {
   const button = g.node("pc-actions").children.find(item => item.dataset.pcAction === action);
   assert.ok(button, `missing PC action: ${action}`);
+  button.listeners.get("click")();
+}
+function battleAction(g, action) {
+  const button = g.node("pc-actions").children.find(item => item.dataset.battleAction === action);
+  assert.ok(button, `missing battle action: ${action}`);
   button.listeners.get("click")();
 }
 
@@ -137,7 +142,7 @@ test("i cartelli di Verdalia e i pianeti non ancora visitabili sono interattivi"
   planet.start(); planet.press("z");
   assert.equal(planet.node("dialog-title").textContent, "Discarica Puzzolente");
   assert.match(planet.node("dialog-text").textContent, /decomposizione entropica/i);
-  assert.match(planet.node("dialog-text").textContent, /merda/i);
+  assert.match(planet.node("dialog-text").textContent, /cartello in culo/i);
   const space = game(fixture("space", 1600, 460));
   space.start(); space.press("z");
   assert.equal(space.node("dialog-title").textContent, "RUGGINE");
@@ -198,12 +203,14 @@ test("il PC fabbrica capsule e la cattura assegna la creatura alla squadra attiv
   g.start(); g.press("p");
   clickPcAction(g, "craft");
   assert.equal(g.saved().capsules, 1);
-  g.press("p"); g.press("z"); g.frame(10);
+  g.press("p"); g.press("z");
+  battleAction(g, "attack"); battleAction(g, "weak");
   g.press("c");
   assert.equal(g.saved().capsules, 0);
   assert.deepEqual(g.saved().creatures, ["ronzio"]);
   assert.deepEqual(g.saved().team, ["ronzio"]);
-  assert.match(g.node("notice").textContent, /sciame senziente/i);
+  assert.match(g.node("dialog-text").textContent, /sciame senziente/i);
+  g.press("z");
   g.press("p");
   assert.match(g.node("dialog-text").textContent, /ricarica arma -0\.03 s/i);
 });
@@ -234,4 +241,118 @@ test("l'albero del PC applica prerequisiti e costi delle rimappature", () => {
   assert.deepEqual(g.saved().upgrades, ["vector", "phase", "causal"]);
   assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
   assert.match(g.node("dialog-text").textContent, /portata cattura \+25/i);
+});
+
+test("l'atlante mostra le sagome incognite e rivela solo le creature incontrate, anche dopo il riavvio", () => {
+  const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
+  g.start(); g.press("l");
+  const entries = g.node("pc-actions").children.filter(node => node.dataset.pcAction?.startsWith("atlas:"));
+  assert.equal(entries.length, 20);
+  assert.ok(entries.every(node => node.disabled && node.innerHTML.includes("???")));
+  assert.ok(entries.every(node => !node.innerHTML.includes("Nàkrion")));
+  g.press("l"); g.press("z");
+  assert.deepEqual(g.saved().seen, ["nakrion"]);
+  battleAction(g, "flee");
+  const restored = game(null, g.shared);
+  restored.start(); restored.press("l");
+  const revealed = restored.node("pc-actions").children.find(node => node.dataset.pcAction === "atlas:nakrion");
+  assert.equal(revealed.disabled, false);
+  assert.match(revealed.innerHTML, /Nàkrion/);
+  clickPcAction(restored, "atlas:nakrion");
+  assert.match(restored.node("dialog-text").textContent, /HP base: 80.*1–20 HP/);
+  assert.match(restored.node("dialog-text").textContent, /Ombra Differita/);
+});
+
+test("il combattimento a turni richiede una creatura indebolita prima di consumare la capsula", () => {
+  const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
+  g.start(); g.press("z");
+  battleAction(g, "capture");
+  assert.equal(g.saved().capsules, 1);
+  assert.match(g.node("dialog-text").textContent, /non è nella zona/i);
+  battleAction(g, "weak");
+  assert.match(g.node("dialog-text").textContent, /non è esposta/i);
+  battleAction(g, "attack");
+  assert.match(g.node("dialog-text").textContent, /Nàkrion: 56\/80 HP/);
+  assert.match(g.node("dialog-text").textContent, /Ombra Differita/);
+  battleAction(g, "weak");
+  assert.match(g.node("dialog-text").textContent, /Nàkrion: 20\/80 HP/);
+  battleAction(g, "capture");
+  assert.equal(g.saved().capsules, 0);
+  assert.deepEqual(g.saved().creatures, ["nakrion"]);
+  assert.deepEqual(g.saved().team, ["nakrion"]);
+});
+
+test("una creatura al KO non consuma capsule e può essere affrontata di nuovo", () => {
+  const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
+  g.start(); g.press("z");
+  for (let i = 0; i < 5; i++) battleAction(g, "attack");
+  assert.equal(g.node("dialog-kicker").textContent, "CREATURA KO");
+  assert.equal(g.saved().capsules, 1);
+  assert.deepEqual(g.saved().creatures, []);
+  g.press("z"); g.press("z");
+  assert.equal(g.node("dialog-kicker").textContent, "INCONTRO · COMBATTIMENTO A TURNI");
+  assert.match(g.node("dialog-text").textContent, /Nàkrion: 80\/80 HP/);
+});
+
+test("Auréxis rinasce una sola volta e poi può essere catturata sotto soglia", () => {
+  const g = game(fixture("planet", 1680, 300, { capsules: 1 }));
+  g.start(); g.press("z");
+  for (let i = 0; i < 4; i++) battleAction(g, "attack");
+  assert.match(g.node("dialog-text").textContent, /rinasce una volta/i);
+  assert.match(g.node("dialog-text").textContent, /Auréxis: 48\/120 HP/);
+  battleAction(g, "attack"); battleAction(g, "weak"); battleAction(g, "capture");
+  assert.deepEqual(g.saved().creatures, ["aurexis"]);
+});
+
+test("l'atlante rende consultabili anche le creature dei salvataggi precedenti", () => {
+  const g = game(fixture("space", 800, 1000, { creatures: ["ronzio"], team: ["ronzio"] }));
+  g.start(); g.press("l");
+  const legacy = g.node("pc-actions").children.find(node => node.dataset.pcAction === "atlas:ronzio");
+  assert.equal(legacy.disabled, false);
+  clickPcAction(g, "atlas:ronzio");
+  assert.match(g.node("dialog-text").textContent, /sciame senziente/i);
+});
+
+test("la settima cattura finisce nell'hangar senza alterare la squadra piena", () => {
+  const team = ["lume", "ronzio", "scoria", "cuspide", "veli", "marea"];
+  const g = game(fixture("planet", 1190, 1660, { capsules: 1, creatures: team, team }));
+  g.start(); g.press("z");
+  battleAction(g, "attack"); battleAction(g, "weak"); battleAction(g, "capture");
+  assert.equal(g.saved().team.length, 6);
+  assert.ok(g.saved().creatures.includes("nakrion"));
+  assert.ok(!g.saved().team.includes("nakrion"));
+  assert.match(g.node("dialog-text").textContent, /hangar/i);
+});
+
+test("le creature attive combattono a turni, usano la propria mossa e possono scambiarsi", () => {
+  const team = ["nakrion", "ronzio"];
+  const g = game(fixture("space", 1690, 720, { creatures: team, team, capsules: 1 }));
+  g.start(); g.press("z");
+  assert.match(g.node("dialog-text").textContent, /In campo: Nàkrion · 80\/80 HP/);
+  battleAction(g, "allymove");
+  assert.match(g.node("dialog-text").textContent, /Ombra Differita/);
+  assert.match(g.node("dialog-text").textContent, /In campo: Nàkrion · 74\/80 HP/);
+  battleAction(g, "switch:ronzio");
+  assert.match(g.node("dialog-text").textContent, /In campo: Ronzio di fase/);
+  assert.deepEqual(g.saved().team, team);
+});
+
+test("la minimappa rivela i riferimenti solo nei settori visitati e rimuove le creature catturate", () => {
+  const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
+  g.start();
+  const tiles = g.node("minimap").children;
+  assert.ok(tiles[14].children.some(marker => marker.className === "map-marker creature"));
+  assert.equal((tiles[0].children || []).length, 0);
+  g.press("z"); battleAction(g, "attack"); battleAction(g, "weak"); battleAction(g, "capture");
+  assert.ok(!g.node("minimap").children[14].children.some(marker => marker.className === "map-marker creature"));
+});
+
+test("scatola nera e albero sono raggiungibili dal PC", () => {
+  const g = game(fixture("space", 800, 1000));
+  g.start(); g.press("p");
+  clickPcAction(g, "section:blackbox");
+  assert.ok(g.node("pc-actions").children.some(node => node.dataset.pcAction === "repair:stasis"));
+  clickPcAction(g, "section:tree");
+  const vector = g.node("pc-actions").children.find(node => node.dataset.pcAction === "upgrade:vector");
+  assert.match(vector.textContent, /Frammenti di scafo/);
 });
