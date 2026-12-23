@@ -45,11 +45,65 @@
     { id: "memory", name: "Kernel Memoria", material: "isotope", scan: { roccioso: 1, oceanico: 1, gassoso: 1 }, nodes: 14, relics: 15, seen: 12, captures: 6, log: "LOG 04 · La memoria ricostruisce un passato coerente. Coerente non significa vero; significa solo che la bugia ha retto ai test.", diagram: "memory" }
   ];
   const moduleDeliverySteps = [2, 2, 2, 4];
-  const shipUpgrades = [
-    { id: "vector", name: "Rimappatura vettoriale", cost: { metal: 5, isotope: 2 }, requires: [], bonus: { speed: 0.1 }, effect: "Velocità di crociera +10%" },
-    { id: "phase", name: "Fascia di fase", cost: { crystal: 5, isotope: 2 }, requires: ["vector"], bonus: { fireRate: 0.05 }, effect: "Ricarica dell'arma accelerata" },
-    { id: "causal", name: "Matrice retrocausale", cost: { polymer: 5, crystal: 5 }, requires: ["vector"], bonus: { captureRange: 25 }, effect: "Portata del dispositivo di cattura +25" }
+  const upgradeBranches = [
+    { id: "hull", name: "Scafo", icon: "⬡", description: "Più integrità e mitigazione degli impatti.", levels: [
+      { effect: "HP alleati +10 · danni subiti -3%", bonus: { hullHp: 10, damageReduction: .03 }, cost: { metal: 3, parts: 1 } },
+      { effect: "HP alleati +15 · rigenerazione +1%", bonus: { hullHp: 15, hullRegen: .01 }, cost: { metal: 5, polymer: 3, parts: 2 } },
+      { effect: "HP alleati +20 · danni subiti -5%", bonus: { hullHp: 20, damageReduction: .05 }, cost: { metal: 6, isotope: 2, parts: 3 } }
+    ] },
+    { id: "engine", name: "Motore", icon: "✦", description: "Crociera e risposta ai comandi.", levels: [
+      { effect: "Velocità +8% · accelerazione +3 · dash +15%", bonus: { speed: .08, acceleration: 3, dashSpeed: .15, dashCooldown: .1 }, cost: { polymer: 2, metal: 2, parts: 1 } },
+      { effect: "Velocità +12% · accelerazione +4 · dash +20%", bonus: { speed: .12, acceleration: 4, dashSpeed: .2, dashCooldown: .15 }, cost: { metal: 4, crystal: 2, parts: 2 } },
+      { effect: "Velocità +15% · accelerazione +5 · cooldown dash -0,2 s", bonus: { speed: .15, acceleration: 5, dashSpeed: .25, dashCooldown: .2 }, cost: { metal: 6, isotope: 2, parts: 3 } }
+    ] },
+    { id: "jump", name: "Salto", icon: "↗", description: "Transizioni più rapide e scorciatoie su rotte scoperte.", levels: [
+      { effect: "Salto rapido +15% · waypoint estesi", bonus: { jumpSpeed: .15 }, cost: { metal: 2, isotope: 1, parts: 1 } },
+      { effect: "Salto rapido +20% · waypoint estesi", bonus: { jumpSpeed: .2 }, cost: { crystal: 3, isotope: 2, parts: 2 }, requiresModules: ["telemetry"] },
+      { effect: "Salto rapido +25% · rotta diretta", bonus: { jumpSpeed: .25 }, cost: { crystal: 4, isotope: 3, parts: 3 }, requiresModules: ["telemetry", "optics"] }
+    ] },
+    { id: "scanner", name: "Scanner", icon: "⌕", description: "Rileva risorse rare e migliora la telemetria locale.", levels: [
+      { effect: "Raggio rilevamento +20 · dettaglio area", bonus: { scanRange: 20, areaDetail: 1 }, cost: { crystal: 2, polymer: 2, parts: 1 } },
+      { effect: "Raggio +30 · reliquie evidenziate", bonus: { scanRange: 30, rareHighlight: 1 }, cost: { crystal: 4, metal: 2, parts: 2 }, requiresModules: ["optics"] },
+      { effect: "Raggio +40 · segnali anomali", bonus: { scanRange: 40, rareHighlight: 1, areaDetail: 1 }, cost: { crystal: 5, isotope: 2, parts: 3 }, requiresModules: ["optics", "telemetry"] }
+    ] },
+    { id: "weapon", name: "Arma", icon: "⌁", description: "Danno e cadenza dei sistemi offensivi.", levels: [
+      { effect: "Danno +8% · ricarica -0,02 s", bonus: { weaponDamage: .08, fireRate: .02 }, cost: { metal: 3, polymer: 1, parts: 1 } },
+      { effect: "Danno +12% · ricarica -0,03 s", bonus: { weaponDamage: .12, fireRate: .03 }, cost: { metal: 4, crystal: 3, parts: 2 }, requiresModules: ["telemetry"] },
+      { effect: "Danno +15% · ricarica -0,04 s", bonus: { weaponDamage: .15, fireRate: .04 }, cost: { metal: 5, isotope: 2, parts: 3 }, requiresModules: ["telemetry", "optics"] }
+    ] },
+    { id: "stasis", name: "Stasi", icon: "◌", description: "Interrompe l'avversario e protegge dai debuff.", levels: [
+      { effect: "Probabilità stasi +8% · resistenza debuff +10%", bonus: { stasisChance: .08, debuffResistance: .1 }, cost: { polymer: 3, crystal: 1, parts: 1 } },
+      { effect: "Stasi +10% · durata debuff +1 turno", bonus: { stasisChance: .1, debuffDuration: 1 }, cost: { polymer: 4, isotope: 1, parts: 2 }, requiresModules: ["stasis"] },
+      { effect: "Stasi +12% · resistenza debuff +20%", bonus: { stasisChance: .12, debuffResistance: .2 }, cost: { crystal: 4, isotope: 2, parts: 3 }, requiresModules: ["stasis", "optics"] }
+    ] },
+    { id: "capsules", name: "Capsule", icon: "⬢", description: "Soglia di cattura, scorte e specie rare.", levels: [
+      { effect: "Soglia cattura +5% · capienza +10", bonus: { captureThreshold: .05, capsuleCapacity: 10 }, cost: { polymer: 3, metal: 1, parts: 1 } },
+      { effect: "Soglia +7% · specie rare +5% · capienza +10", bonus: { captureThreshold: .07, rareCapture: .05, capsuleCapacity: 10 }, cost: { polymer: 4, crystal: 2, parts: 2 }, requiresModules: ["stasis"] },
+      { effect: "Soglia +8% · specie rare +10% · capienza +10", bonus: { captureThreshold: .08, rareCapture: .1, capsuleCapacity: 10 }, cost: { polymer: 5, isotope: 2, parts: 3 }, requiresModules: ["stasis", "memory"] }
+    ] },
+    { id: "storage", name: "Stiva", icon: "▣", description: "Slot tattici e resa delle patch in combattimento.", levels: [
+      { effect: "Sblocca 1 slot tattico · cure +10%", bonus: { tacticalSlots: 1, patchEffect: .1 }, cost: { polymer: 2, metal: 2, parts: 1 } },
+      { effect: "Slot tattici +1 · recupero extra +10%", bonus: { tacticalSlots: 1, patchRecovery: .1 }, cost: { polymer: 4, metal: 3, parts: 2 }, requiresModules: ["telemetry"] },
+      { effect: "Slot tattici +1 · cure +20%", bonus: { tacticalSlots: 1, patchEffect: .2 }, cost: { polymer: 5, crystal: 3, parts: 3 }, requiresModules: ["telemetry", "stasis"] }
+    ] },
+    { id: "factory", name: "Fabbrica", icon: "⚙", description: "Sconti capsule, resa materiali e recupero duplicati.", levels: [
+      { effect: "Capsule: -1 componente · recupero duplicati", bonus: { craftDiscount: 1, duplicateRecovery: 1 }, cost: { metal: 2, polymer: 2, parts: 1 } },
+      { effect: "Capsule: -1 risorsa · resa materiali +1/3", bonus: { craftDiscount: 1, conversionYield: 1 }, cost: { metal: 4, crystal: 2, parts: 2 }, requiresModules: ["telemetry"] },
+      { effect: "Capsule x2 · recupero componenti", bonus: { capsuleYield: 1, duplicateRecovery: 1, conversionYield: 1 }, cost: { metal: 5, isotope: 2, parts: 3 }, requiresModules: ["telemetry", "memory"] }
+    ] },
+    { id: "kernel", name: "Kernel", icon: "◇", description: "Milestone Scatola Nera, bonus Atlante e payoff pianeti.", levels: [
+      { effect: "Milestone I · bonus stats Atlante +1%", bonus: { atlasStats: .01 }, cost: { crystal: 2, isotope: 1, parts: 1 }, requiresModules: ["stasis"] },
+      { effect: "Milestone II · bonus stats Atlante +2%", bonus: { atlasStats: .02 }, cost: { crystal: 3, isotope: 2, parts: 2 }, requiresModules: ["stasis", "telemetry"] },
+      { effect: "Milestone III · payoff pianeti al 100%", bonus: { completionReward: 1 }, cost: { crystal: 4, isotope: 3, parts: 3 }, requiresModules: ["stasis", "telemetry", "optics"] },
+      { effect: "Milestone IV · bonus stats Atlante +3%", bonus: { atlasStats: .03 }, cost: { crystal: 5, isotope: 4, parts: 4 }, requiresModules: ["stasis", "telemetry", "optics", "memory"] }
+    ] }
   ];
+  const legacyUpgradeBonuses = {
+    vector: { speed: .1 }, phase: { fireRate: .05 }, causal: { captureRange: 25 }
+  };
+  const defaultUpgradeLevels = () => Object.fromEntries(upgradeBranches.map(branch => [branch.id, 0]));
+  const upgradeBranch = id => upgradeBranches.find(branch => branch.id === id);
+  const maxCapsules = () => 20 + (save.upgradeLevels?.capsules || 0) * 10;
   function defaultBlackBox() {
     return {
       schema: 2, repaired: [], legacyRepaired: [],
@@ -293,7 +347,9 @@
       world: "space", player: { x: 800, y: 1000 }, heading: { x: 0, y: -1 },
       visited: { space: [], planet: [] }, destroyed: [], relics: [],
       materials: { polymer: 0, metal: 0, crystal: 0, isotope: 0 },
-      capsules: 0, creatures: [], team: [NYXIE_ID], seen: [], blackBox: defaultBlackBox(), upgrades: [],
+      capsules: 0, patches: 0, parts: 0, creatures: [], team: [NYXIE_ID], seen: [],
+      blackBox: defaultBlackBox(), upgrades: [], upgradeLevels: defaultUpgradeLevels(),
+      kernelRewards: [], recoveredDuplicates: [],
       introSeen: false, settings: { sfx: true, music: true, volume: 0.5 }
     }
   };
@@ -319,11 +375,12 @@
   let save = defaultSave(), storageAvailable = true, dirty = false, saveClock = 0;
   let nyxiePosition = { x: save.player.x, y: save.player.y + 38 };
   let state = "title", dialogOpen = false, blockFire = false, W = 0, H = 0, scale = 1;
-  let stickPointer = null, stickX = 0, stickY = 0, shot = 0, last = 0, elapsed = 0, noticeUntil = 0;
+  let stickPointer = null, stickX = 0, stickY = 0, shot = 0, last = 0, elapsed = 0, noticeUntil = 0, movementSpeed = 215, dashTime = 0, dashCooldown = 0;
   const noticeQueue = [];
-  let bullets = [], particles = [], battle = null, pcSection = "board", selectedModule = null;
+  let bullets = [], particles = [], battle = null, pcSection = "upgrades", selectedModule = null;
   let mapPath = { universe: null, system: null, sector: null, selected: null, focus: 0, focusId: null }, mapNodeButtons = [], battleActionButtons = [], battleActionIndex = 0, captureConfirmPending = false, resetPending = false, minimapCompact = false;
-  let selectedMaterial = null, workstationButtons = [], workstationIndex = 0;
+  let selectedMaterial = null, selectedUpgrade = null, selectedKernelNode = null;
+  let upgradeFilters = { hideMaxed: false, unlockableOnly: false }, workstationButtons = [], workstationIndex = 0;
   let introIndex = -1, battleView = false, lastBattleMessage = "", audioContext = null, audioFailed = false, resetInProgress = false;
 
   const pcActions = document.getElementById("pc-actions");
@@ -360,6 +417,7 @@
         dirty = true;
       }
       data.capsules ??= 0; data.creatures ??= []; data.team ??= [];
+      data.patches ??= 0; data.parts ??= 0; data.kernelRewards ??= []; data.recoveredDuplicates ??= [];
       if (data.introSeen === undefined) { data.introSeen = true; dirty = true; }
       if (data.settings === undefined) { data.settings = { sfx: true, music: true, volume: 0.5 }; dirty = true; }
       if (data.settings && data.settings.music === undefined) { data.settings.music = true; dirty = true; }
@@ -380,9 +438,18 @@
       }
       if (data.exploration) data.exploration.waypoint ??= null;
       data.upgrades ??= [];
+      if (!data.upgradeLevels || typeof data.upgradeLevels !== "object" || Array.isArray(data.upgradeLevels)) {
+        data.upgradeLevels = defaultUpgradeLevels(); dirty = true;
+      }
       const fixedTeam = [NYXIE_ID, ...data.team.filter(id => id !== NYXIE_ID).slice(0, MAX_TEAM - 1)];
       if (JSON.stringify(data.team) !== JSON.stringify(fixedTeam)) { data.team = fixedTeam; dirty = true; }
       const validProgression = Number.isSafeInteger(data.capsules) && data.capsules >= 0 &&
+        Number.isSafeInteger(data.patches) && data.patches >= 0 &&
+        Number.isSafeInteger(data.parts) && data.parts >= 0 &&
+        Array.isArray(data.kernelRewards) && new Set(data.kernelRewards).size === data.kernelRewards.length &&
+        data.kernelRewards.every(id => planets.some(planet => planet.id === id)) &&
+        Array.isArray(data.recoveredDuplicates) && new Set(data.recoveredDuplicates).size === data.recoveredDuplicates.length &&
+        data.recoveredDuplicates.every(id => creatureById.has(id)) &&
         Array.isArray(data.creatures) && new Set(data.creatures).size === data.creatures.length &&
         data.creatures.every(id => creatureById.has(id)) &&
         Array.isArray(data.team) && data.team.length <= MAX_TEAM && new Set(data.team).size === data.team.length &&
@@ -397,7 +464,10 @@
         blackBoxModules.every(module => Number.isSafeInteger(data.blackBox.delivered[module.id]) && data.blackBox.delivered[module.id] >= 0 && data.blackBox.delivered[module.id] <= 10 &&
           Array.isArray(data.blackBox.cells[module.id]) && data.blackBox.cells[module.id].length === 9 && data.blackBox.cells[module.id].every(cell => typeof cell === "boolean")) &&
         Array.isArray(data.upgrades) && new Set(data.upgrades).size === data.upgrades.length &&
-        data.upgrades.every(id => shipUpgrades.some(upgrade => upgrade.id === id)) &&
+        data.upgrades.every(id => Object.prototype.hasOwnProperty.call(legacyUpgradeBonuses, id)) &&
+        data.upgradeLevels && Object.keys(data.upgradeLevels).length === upgradeBranches.length &&
+        upgradeBranches.every(branch => Number.isSafeInteger(data.upgradeLevels[branch.id]) &&
+          data.upgradeLevels[branch.id] >= 0 && data.upgradeLevels[branch.id] <= branch.levels.length) &&
         typeof data.introSeen === "boolean" && data.settings && typeof data.settings.sfx === "boolean" && typeof data.settings.music === "boolean" &&
         Number.isFinite(data.settings.volume) && data.settings.volume >= 0 && data.settings.volume <= 1;
       if (!validProgression) throw new Error("Salvataggio non valido");
@@ -592,12 +662,14 @@
       : area === "PALUDE APPICCICOSA" ? "Il fango sta già chiedendo un anticipo."
       : save.world === "space" ? "Il vuoto non fa straordinari."
       : "La geologia tace. Per ora.";
-    return `Risorse: ${resourceSummary} · Fauna: ${fauna} · Rarità: ${rarity} · Rischio: ${risk} · ${comment}`;
+    const telemetry = activeBonuses().areaDetail ? ` · Telemetria +${activeBonuses().scanRange} m · segnali rari evidenziati` : "";
+    return `Risorse: ${resourceSummary} · Fauna: ${fauna} · Rarità: ${rarity} · Rischio: ${risk} · ${comment}${telemetry}`;
   }
   let renderedMapCell = -1;
   function updateHud() {
     document.getElementById("space-progress").textContent = `${percent("space")}%`;
     const completion = planetCompletion(journey.planet).total;
+    awardKernelCompletionRewards();
     document.getElementById("planet-progress").textContent = `${percent("planet")}%`;
     const planetBadge = document.getElementById("planet-completion");
     planetBadge.textContent = `${planetById.get(journey.planet).name.toUpperCase()} · ${percentage(completion)}%${completion === 1 ? " ✓" : ""}`;
@@ -767,18 +839,103 @@
     for (const rock of currentRocks()) if (!save.destroyed.includes(rock.id)) {
       choices.push({ ...rock, kind: "resource", distance: Math.hypot(p.x - rock.x, p.y - rock.y), range: rock.size + 28 });
     }
+    const scanRange = activeBonuses().scanRange;
+    if (scanRange) for (const item of choices) {
+      if (["resource", "relic", "scan", "echo", "wormhole"].includes(item.kind)) item.range += scanRange;
+    }
     return choices.filter(item => item.distance <= item.range).sort((a, b) => a.distance - b.distance)[0];
   }
   function activeBonuses() {
-    const total = { speed: 0, fireRate: 0, bulletSpeed: 0, captureRange: 0 };
-    for (const id of [...save.team, ...save.upgrades]) {
-      const source = creatureById.get(id) || shipUpgrades.find(upgrade => upgrade.id === id);
-      if (source) for (const [key, value] of Object.entries(source.bonus)) total[key] += value;
+    const total = {
+      speed: 0, acceleration: 0, dashSpeed: 0, dashCooldown: 0, fireRate: 0, bulletSpeed: 0, captureRange: 0,
+      hullHp: 0, hullRegen: 0, damageReduction: 0, jumpSpeed: 0,
+      scanRange: 0, rareHighlight: 0, areaDetail: 0, weaponDamage: 0,
+      stasisChance: 0, debuffResistance: 0, debuffDuration: 0,
+      captureThreshold: 0, rareCapture: 0, capsuleCapacity: 0,
+      tacticalSlots: 0, patchEffect: 0, patchRecovery: 0,
+      craftDiscount: 0, capsuleYield: 0, conversionYield: 0,
+      duplicateRecovery: 0, atlasStats: 0, completionReward: 0
+    };
+    for (const id of save.team) {
+      const source = creatureById.get(id);
+      if (source) for (const [key, value] of Object.entries(source.bonus)) if (key in total) total[key] += value;
+    }
+    for (const id of save.upgrades) {
+      for (const [key, value] of Object.entries(legacyUpgradeBonuses[id] || {})) total[key] += value;
+    }
+    for (const branch of upgradeBranches) {
+      const level = save.upgradeLevels[branch.id] || 0;
+      for (const { bonus } of branch.levels.slice(0, level)) {
+        for (const [key, value] of Object.entries(bonus)) total[key] += value;
+      }
     }
     return total;
   }
-  function canAfford(cost) { return Object.entries(cost).every(([key, amount]) => save.materials[key] >= amount); }
-  function spend(cost) { for (const [key, amount] of Object.entries(cost)) save.materials[key] -= amount; }
+  function canAfford(cost) {
+    return Object.entries(cost).every(([key, amount]) =>
+      key === "parts" ? save.parts >= amount : save.materials[key] >= amount);
+  }
+  function spend(cost) {
+    for (const [key, amount] of Object.entries(cost)) {
+      if (key === "parts") save.parts -= amount;
+      else save.materials[key] -= amount;
+    }
+  }
+  function upgradeCostLabel(cost) {
+    return Object.entries(cost).filter(([, amount]) => amount > 0)
+      .map(([key, amount]) => key === "parts" ? `${amount} componenti` : `${amount} ${materialTypes[key].name}`).join(" + ");
+  }
+  function missingUpgradeModules(level) {
+    return (level.requiresModules || []).filter(id => !save.blackBox.repaired.includes(id));
+  }
+  function canInstallUpgrade(branch, level = save.upgradeLevels[branch.id]) {
+    const next = branch.levels[level];
+    return !!next && !missingUpgradeModules(next).length && canAfford(next.cost);
+  }
+  function nextUpgradeState(branch) {
+    const next = branch.levels[save.upgradeLevels[branch.id]];
+    if (!next) return "max";
+    return !missingUpgradeModules(next).length && canAfford(next.cost) ? "available" : "locked";
+  }
+  function unlockUpgrade(branch) {
+    const level = save.upgradeLevels[branch.id], next = branch.levels[level];
+    if (!next || !canInstallUpgrade(branch, level)) return false;
+    spend(next.cost); save.upgradeLevels[branch.id]++; dirty = true; persist(); sound(760);
+    if (branch.id === "kernel" && save.upgradeLevels.kernel >= 3) awardKernelCompletionRewards();
+    return true;
+  }
+  function awardKernelCompletionRewards() {
+    if (save.upgradeLevels.kernel < 3) return;
+    let awarded = false;
+    for (const planet of journey.planets) {
+      if (save.kernelRewards.includes(planet) || planetCompletion(planet).total < 1) continue;
+      save.kernelRewards.push(planet); save.materials.isotope++; save.parts++; awarded = true;
+    }
+    if (awarded) { dirty = true; persist(); }
+  }
+  function effectiveBattleHp(creature) {
+    return (creature.hp || creature.maxHp || 80) + activeBonuses().hullHp;
+  }
+  function effectiveCaptureThreshold(creature) {
+    const bonus = activeBonuses();
+    const base = creature.threshold || Math.floor(creature.maxHp / 4);
+    const rareBonus = creature.level >= 2 ? bonus.rareCapture : 0;
+    return Math.min(creature.maxHp - 1, base + Math.ceil(creature.maxHp * (bonus.captureThreshold + rareBonus)));
+  }
+  function capsuleCost() {
+    const factoryLevel = save.upgradeLevels.factory;
+    if (factoryLevel === 0) return { polymer: 1, metal: 1 };
+    if (factoryLevel === 1) return { polymer: 1 };
+    return { metal: 1 };
+  }
+  function patchCost() {
+    const factoryLevel = save.upgradeLevels.factory;
+    return {
+      polymer: factoryLevel >= 2 ? 1 : 2,
+      crystal: factoryLevel >= 3 ? 0 : 1,
+      parts: factoryLevel >= 1 ? 0 : 1
+    };
+  }
   function resourceLines() {
     return Object.entries(materialTypes).map(([key, item]) => `${item.category}: ${save.materials[key]} · ${item.name}`).join("\n");
   }
@@ -793,7 +950,10 @@
       bonus.speed && `velocità +${Math.round(bonus.speed * 100)}%`,
       bonus.fireRate && `ricarica arma -${bonus.fireRate.toFixed(2)} s`,
       bonus.bulletSpeed && `velocità proiettili +${bonus.bulletSpeed}`,
-      bonus.captureRange && `portata cattura +${bonus.captureRange}`
+      bonus.captureRange && `portata cattura +${bonus.captureRange}`,
+      bonus.hullHp && `HP +${bonus.hullHp}`,
+      bonus.weaponDamage && `danno +${Math.round(bonus.weaponDamage * 100)}%`,
+      bonus.scanRange && `scanner +${bonus.scanRange}`
     ].filter(Boolean).join(" · ") || "nessun bonus attivo";
     return [
       `Squadra attiva ${team.length}/${MAX_TEAM}: ${team.join(", ") || "vuota"}`,
@@ -1130,7 +1290,7 @@
       const detail = mapDetails(target.kind, selectedItem);
       children.push(pcElement("p", "map-selection", `ESP. ${percentage(detail.exploration)}% · CATTURA ${detail.capture === null ? "N/A" : `${percentage(detail.capture)}%`} · ATTIVITÀ ${detail.activities === null ? "N/A" : `${percentage(detail.activities)}%`}`));
       children.push(pcButton(`IMPOSTA ROTTA · ${target.label}`, "map:waypoint", target.status === "inesplorato" || !targetSector));
-      children.push(pcButton(`VIAGGIA ORA · ${target.label}`, "map:travel", target.status === "inesplorato" || !targetSector));
+      children.push(pcButton(`${activeBonuses().jumpSpeed ? "SALTO RAPIDO · " : ""}VIAGGIA ORA · ${target.label}`, "map:travel", target.status === "inesplorato" || !targetSector));
     }
     children.push(pcButton("B · INDIETRO", "map:back"));
     mapView.replaceChildren(...children);
@@ -1167,6 +1327,7 @@
     save.heading = { x: 0, y: -1 };
     route.waypoint = null;
     bullets = []; particles = []; resetJoystick(); bindAreas();
+    canvas.style.setProperty("--jump-duration", `${Math.max(.15, .6 * (1 - activeBonuses().jumpSpeed))}s`);
     closeDialog();
     canvas.classList.remove("sector-transition"); void canvas.offsetWidth; canvas.classList.add("sector-transition");
     dirty = true; discover(); updateHud(); persist(); sound(220);
@@ -1311,121 +1472,247 @@
       content.push(pcElement("p", "module-copy", `Componenti: scansioni ${scanProgress} · estrazioni ${snapshot.completeNodes}/${module.nodes} · reliquie ${snapshot.planetaryRelics}/${module.relics} · Atlante ${snapshot.activeSeen}/${module.seen} · catture ${snapshot.activeCaptured}/${module.captures}.`));
       content.push(pcElement("h4", "", "LOG DEL MODULO"));
       content.push(pcElement("p", "module-log", complete ? module.log : "LOG SIGILLATO · COMPLETA LE 9 CELLE"));
-      const upgrades = shipUpgrades.filter(upgrade => Object.prototype.hasOwnProperty.call(upgrade.cost, module.material));
-      if (upgrades.length) content.push(pcElement("h4", "", "RIMAPPATURA · POTENZIAMENTI"));
-      for (const upgrade of upgrades) {
-        const installed = save.upgrades.includes(upgrade.id);
-        const unlocked = upgrade.requires.every(id => save.upgrades.includes(id));
-        const costs = Object.entries(upgrade.cost).map(([key, amount]) => `${amount} ${materialTypes[key].name}`).join(" + ");
-        const requirement = upgrade.requires.length ? ` · richiede ${upgrade.requires.map(id => shipUpgrades.find(entry => entry.id === id).name).join(", ")}` : "";
-        content.push(pcElement("p", "module-copy", `${upgrade.name} · ${upgrade.effect}\n${costs}${requirement}`));
-        content.push(pcButton(`${installed ? "INSTALLATO" : "INSTALLA"} · ${upgrade.name}`, `upgrade:${upgrade.id}`, installed || !unlocked || !canAfford(upgrade.cost)));
-      }
+      content.push(pcButton("CORE BUS · POTENZIAMENTI", "section:upgrades"));
     }
     moduleContent.replaceChildren(...content);
     moduleBackdrop.hidden = false;
     workstationIndex = 0; setWorkstationButtons(moduleContent);
   }
-  function renderBoard() {
-    const board = pcElement("div", "pc-board");
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 300 240"); svg.setAttribute("preserveAspectRatio", "none");
-    svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", "pc-cables");
-    const paths = [
-      "M 75 55 C 75 105 120 90 150 120",
-      "M 225 55 C 225 105 180 90 150 120",
-      "M 75 185 C 75 135 120 150 150 120",
-      "M 225 185 C 225 135 180 150 150 120"
-    ];
+  function availableUpgradeCount() {
+    return upgradeBranches.filter(branch => nextUpgradeState(branch) === "available").length;
+  }
+  function availableInjectionCount() {
+    return blackBoxModules.filter(module => {
+      const delivered = save.blackBox.delivered[module.id];
+      const next = [2, 4, 6, 10].find(total => total > delivered);
+      return next !== undefined && save.materials[module.material] >= next - delivered;
+    }).length;
+  }
+  function pcTab(icon, label, section, badge = 0, action = `section:${section}`) {
+    const button = pcButton("", action);
+    button.className = `pc-action pc-tab${pcSection === section ? " is-current" : ""}`;
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-current", pcSection === section ? "page" : "false");
+    button.append(pcElement("span", "pc-tab-icon", icon), pcElement("span", "pc-tab-label", label));
+    if (badge > 0) button.append(pcElement("b", "pc-tab-badge", String(badge)));
+    return button;
+  }
+  function renderUpgradeCard(branch) {
+    const level = save.upgradeLevels[branch.id], nextState = nextUpgradeState(branch);
+    const state = nextState === "max" ? "max" : nextState === "available" ? "available" : level ? "active" : "locked";
+    const button = pcButton("", `upgrade:select:${branch.id}`);
+    button.className = `pc-action upgrade-card state-${state}${selectedUpgrade === branch.id ? " is-selected" : ""}`;
+    button.append(pcElement("span", "upgrade-card-icon", state === "locked" ? "🔒" : branch.icon),
+      pcElement("strong", "upgrade-card-name", branch.name),
+      pcElement("span", "upgrade-card-rank", `${level}/${branch.levels.length} · ${state === "max" ? "MAX" : state === "available" ? "DISPONIBILE" : level ? "ATTIVO" : "BLOCCATO"}`));
+    const ticks = pcElement("span", "upgrade-ticks");
+    branch.levels.forEach((_, index) => ticks.append(pcElement("i", index < level ? "is-filled" : "")));
+    button.append(ticks,     pcElement("small", "upgrade-card-cost", state === "max" ? "COMPLETO" : nextState === "locked" ? "PREREQUISITO / COSTO" : upgradeCostLabel(branch.levels[level].cost)));
+    return button;
+  }
+  function renderUpgradeInspector(branch) {
+    const level = save.upgradeLevels[branch.id], next = branch.levels[level];
+    const status = nextUpgradeState(branch), panel = pcElement("section", "upgrade-inspector");
+    panel.append(pcElement("div", "upgrade-artwork", branch.icon),
+      pcElement("div", "upgrade-inspector-copy", `${branch.name} · LIVELLO ${level}/${branch.levels.length}`),
+      pcElement("p", "upgrade-description", branch.description));
+    if (!next) {
+      panel.append(pcElement("p", "upgrade-effect", "DELTA · RAMO AL MASSIMO"));
+    } else {
+      panel.append(pcElement("p", "upgrade-effect", `PROSSIMO · ${next.effect}`),
+        pcElement("p", "upgrade-cost", `COSTO · ${upgradeCostLabel(next.cost)}`));
+      const missing = missingUpgradeModules(next);
+      if (missing.length) panel.append(pcElement("small", "upgrade-prerequisite", `PREREQUISITO · SCATOLA NERA ${missing.length} NODI`));
+      panel.append(pcButton(status === "available" ? "A · POTENZIA" : "BLOCCATO · REQUISITI / COSTO", `upgrade:install:${branch.id}`, status !== "available"));
+    }
+    return panel;
+  }
+  function renderUpgradeView() {
+    const view = pcElement("div", "pc-section-view upgrades-view");
+    const levelCount = Object.values(save.upgradeLevels).reduce((sum, level) => sum + level, 0);
+    const maxCount = upgradeBranches.reduce((sum, branch) => sum + branch.levels.length, 0);
+    view.append(pcElement("div", "upgrade-summary", `RAMI ${upgradeBranches.length}/10 · LIVELLI ${levelCount}/${maxCount} · COMPONENTI ${save.parts}`));
+    const filters = pcElement("div", "upgrade-filters");
+    const hideMaxed = pcButton(`${upgradeFilters.hideMaxed ? "✓ " : ""}NASCONDI MAXATI`, "upgrade:filter:maxed");
+    const unlockableOnly = pcButton(`${upgradeFilters.unlockableOnly ? "✓ " : ""}SOLO SBLOCCABILI`, "upgrade:filter:available");
+    hideMaxed.classList.toggle?.("is-filter-active", upgradeFilters.hideMaxed);
+    unlockableOnly.classList.toggle?.("is-filter-active", upgradeFilters.unlockableOnly);
+    filters.append(hideMaxed, unlockableOnly); view.append(filters);
+    const selected = upgradeBranches.find(branch => branch.id === selectedUpgrade);
+    if (selected) view.append(renderUpgradeInspector(selected));
+    const visible = upgradeBranches.filter(branch =>
+      (!upgradeFilters.hideMaxed || save.upgradeLevels[branch.id] < branch.levels.length) &&
+      (!upgradeFilters.unlockableOnly || nextUpgradeState(branch) === "available"));
+    const grid = pcElement("div", "upgrade-grid");
+    grid.append(...visible.map(renderUpgradeCard));
+    if (!visible.length) grid.append(pcElement("p", "upgrade-empty", "NESSUN RAMO DISPONIBILE"));
+    view.append(pcElement("h3", "upgrade-grid-heading", `CORE BUS · ${visible.length}/${upgradeBranches.length}`), grid);
+    return view;
+  }
+  function renderKernelTree() {
+    const view = pcElement("div", "pc-section-view kernel-view");
+    view.append(pcElement("div", "upgrade-summary", `SCATOLA NERA · ${save.blackBox.repaired.length}/4 MODULI · KERNEL ${save.upgradeLevels.kernel}/${upgradeBranch("kernel").levels.length}`));
+    if (selectedKernelNode) {
+      const callout = pcElement("section", "kernel-callout");
+      const [kind, value] = selectedKernelNode.split(":");
+      if (kind === "module") {
+        const module = blackBoxModules.find(entry => entry.id === value);
+        const cells = save.blackBox.cells[module.id].filter(Boolean).length;
+        callout.append(pcElement("strong", "", module.name),
+          pcElement("p", "", `${save.blackBox.delivered[module.id]}/10 COMPONENTI · ${cells}/9 DATI · ${save.blackBox.repaired.includes(module.id) ? "ATTIVO" : "RICHIEDE RICERCA"}`),
+          pcButton("A · ISPEZIONA NODO", `module:${module.id}`));
+      } else {
+        const rank = Number(value), branch = upgradeBranch("kernel"), level = branch.levels[rank - 1];
+        const unlocked = save.upgradeLevels.kernel >= rank;
+        const available = rank === save.upgradeLevels.kernel + 1 && canInstallUpgrade(branch);
+        const missing = missingUpgradeModules(level);
+        callout.append(pcElement("strong", "", `◇ KERNEL · MILESTONE ${String(rank).padStart(2, "0")}`),
+          pcElement("p", "", `${level.effect} · ${unlocked ? "ATTIVO" : available ? "DISPONIBILE" : "BLOCCATO"}`),
+          pcElement("small", "", `COSTO · ${upgradeCostLabel(level.cost)}${missing.length ? ` · SCATOLA NERA ${missing.length} NODI` : ""}`),
+          pcButton(unlocked ? "MILESTONE ATTIVO" : available ? "A · SBLOCCA" : "PREREQUISITO NON RAGGIUNTO",
+            "upgrade:install:kernel", unlocked || !available));
+      }
+      callout.append(pcButton("B · CHIUDI DETTAGLIO", "kernel:clear"));
+      view.append(callout);
+    }
+    const columns = pcElement("div", "kernel-columns");
+    const symbols = ["○", "◯", "◉", "◎"];
     blackBoxModules.forEach((module, index) => {
-      const cable = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      cable.setAttribute("d", paths[index]);
-      cable.setAttribute("class", `pc-cable${save.blackBox.repaired.includes(module.id) ? " is-active" : ""}`);
-      cable.setAttribute("data-module", module.id); svg.append(cable);
+      const delivered = save.blackBox.delivered[module.id], cells = save.blackBox.cells[module.id].filter(Boolean).length;
+      const repaired = save.blackBox.repaired.includes(module.id);
+      const rootState = repaired ? "active" : delivered || cells ? "available" : "locked";
+      const column = pcElement("div", `kernel-column${repaired ? " is-repaired" : ""}`);
+      const base = pcButton("", `kernel:module:${module.id}`);
+      base.className = `kernel-node kernel-base state-${rootState}`;
+      base.append(pcElement("span", "kernel-node-shape", symbols[index]),
+        pcElement("strong", "", module.name), pcElement("small", "", `${cells}/9 · ${delivered}/10`),
+        pcElement("i", "kernel-node-state", repaired ? "ATTIVO" : "BASE"));
+      column.append(base, pcElement("span", `kernel-connector${repaired ? " is-lit" : ""}`));
+      const rank = index + 1, kernel = upgradeBranch("kernel"), active = save.upgradeLevels.kernel >= rank;
+      const available = rank === save.upgradeLevels.kernel + 1 && canInstallUpgrade(kernel);
+      const milestone = pcButton("", `kernel:milestone:${rank}`);
+      milestone.className = `kernel-node kernel-milestone ${active ? "state-active" : available ? "state-available" : "state-locked"}`;
+      milestone.append(pcElement("span", "kernel-node-shape", "◇"),
+        pcElement("strong", "", `KERNEL ${["I", "II", "III", "IV"][index]}`),
+        pcElement("small", "", `${Math.min(save.upgradeLevels.kernel, rank)}/${rank}`),
+        pcElement("i", "kernel-node-state", active ? "ATTIVO" : available ? "DISPONIBILE" : "BLOCCATO"));
+      column.append(milestone);
+      columns.append(column);
     });
-    board.append(svg);
-    const symbols = ["⬡", "⌁", "◇", "✦"];
-    blackBoxModules.forEach((module, index) => {
-      const complete = save.blackBox.repaired.includes(module.id);
-      const revealed = save.blackBox.cells[module.id].filter(Boolean).length;
-      const compatible = selectedMaterial === module.material;
-      const button = pcButton("", compatible ? `slot:${module.id}` : `module:${module.id}`);
-      button.className = `pc-node node-${module.id}${complete ? " is-active" : ""}${compatible ? " is-compatible" : ""}`;
-      button.append(pcElement("span", "node-icon", symbols[index]), pcElement("strong", "", module.name),
-        pcElement("small", "", `${save.blackBox.delivered[module.id]}/10 · ${revealed}/9${complete ? " · OK" : ""}`));
-      board.append(button);
-    });
-    const core = pcButton("", "core"); core.className = "pc-core";
-    core.append(pcElement("strong", "", "SCATOLA NERA"), pcElement("small", "", `${save.blackBox.repaired.length}/4 · MACRO-MODULI`));
-    board.append(core);
-    return board;
+    view.append(columns, pcButton("SCATOLA NERA · LOG / RICERCA", "core"),
+      pcElement("p", "kernel-hint", "Cerchio · modulo base   ◇ · milestone   A · seleziona/sblocca   B · dettaglio/indietro"));
+    return view;
+  }
+  function renderMaterialsView() {
+    const view = pcElement("div", "pc-section-view");
+    const sources = {
+      polymer: "Verdalia · Talassa · nodi · COMUNE",
+      metal: "Spazio · Ferrox · relitti · COMUNE",
+      crystal: "Lunarga · Vetria · nodi · RARO",
+      isotope: "Sidera · Umbra · nodi · RARO"
+    };
+    const caches = pcElement("div", "resource-caches");
+    const icons = { polymer: "◉", metal: "⬡", crystal: "◇", isotope: "✦" };
+    for (const [id, material] of Object.entries(materialTypes)) {
+      const button = pcButton("", `cache:${id}`);
+      button.className = `resource-cache${selectedMaterial === id ? " is-selected" : ""}`;
+      button.append(pcElement("strong", "", `${icons[id]} ${material.category} · ${save.materials[id]}`),
+        pcElement("small", "", sources[id]));
+      caches.append(button);
+    }
+    view.append(pcElement("div", "upgrade-summary", `SCATOLE · COMPONENTI ${save.parts} · PATCH ${save.patches}`), caches);
+    if (selectedMaterial === "capsule") {
+      const inspector = pcElement("div", "material-inspector");
+      inspector.append(pcElement("strong", "", `⬡ CAPSULA · ${save.capsules}/${maxCapsules()} · FABBRICATA`),
+        pcElement("span", "", "Cos'è: contenitore di stasi portatile."),
+        pcElement("span", "", "Uso: cattura in combattimento."),
+        pcButton(`FABBRICA · ${upgradeCostLabel(capsuleCost())}`, "craft:capsule", save.capsules >= maxCapsules() || !canAfford(capsuleCost())));
+      view.append(inspector);
+    } else if (selectedMaterial) {
+      const material = materialTypes[selectedMaterial];
+      const module = blackBoxModules.find(entry => entry.material === selectedMaterial);
+      const delivered = save.blackBox.delivered[module.id];
+      const next = [2, 4, 6, 10].find(total => total > delivered);
+      const amount = next === undefined ? 0 : next - delivered;
+      const inspector = pcElement("div", "material-inspector");
+      inspector.append(pcElement("strong", "", `${icons[selectedMaterial]} ${material.name} · ${material.category} · ${save.materials[selectedMaterial]} · ${material.rarity.toUpperCase()}`),
+        pcElement("span", "", `Cos'è: ${material.lore}.`),
+        pcElement("span", "", `Uso: ${module.name}${["polymer", "metal"].includes(selectedMaterial) ? " / Fabbrica capsule" : ""}.`),
+        pcButton(`${module.name} · ${10 - delivered} RESTANTI · INIETTA ${amount}`, `slot:${module.id}`, !amount || save.materials[selectedMaterial] < amount),
+        ...(["polymer", "metal"].includes(selectedMaterial) ? [pcButton(`FABBRICA · ${upgradeCostLabel(capsuleCost())} · ${save.capsules}`, "craft:capsule", save.capsules >= maxCapsules() || !canAfford(capsuleCost()))] : []));
+      view.append(inspector);
+    }
+    return view;
+  }
+  function renderFactoryView() {
+    const view = pcElement("div", "pc-section-view factory-view");
+    const bonus = activeBonuses(), capCost = capsuleCost(), repairCost = patchCost();
+    view.append(pcElement("div", "upgrade-summary", `SCORTE · CAPSULE ${save.capsules}/${maxCapsules()} · PATCH ${save.patches} · COMPONENTI ${save.parts}`));
+    const capsules = pcElement("article", "factory-card");
+    capsules.append(pcElement("div", "factory-art", "⬢"),
+      pcElement("strong", "", "FABBRICA CAPSULE"),
+      pcElement("small", "", `Costo · ${upgradeCostLabel(capCost)} · resa ×${1 + bonus.capsuleYield}`),
+      pcButton("A · CREA CAPSULA", "craft:capsule", save.capsules >= maxCapsules() || !canAfford(capCost)));
+    const patch = pcElement("article", "factory-card");
+    patch.append(pcElement("div", "factory-art", "✚"),
+      pcElement("strong", "", "PATCH TATTICA"),
+      pcElement("small", "", `Cura base 25% · slot Stiva ${bonus.tacticalSlots} · costo ${upgradeCostLabel(repairCost)}`),
+      pcButton("A · CREA PATCH", "craft:patch", !canAfford(repairCost)));
+    view.append(capsules, patch);
+    return view;
+  }
+  function renderTeamView() {
+    const view = pcElement("div", "pc-section-view team-view");
+    view.append(pcElement("p", "pc-team-heading", `SQUADRA ${save.team.length}/${MAX_TEAM} · HANGAR ${save.creatures.filter(id => !save.team.includes(id)).length}`),
+      pcElement("p", "companion-profile", `${nyxie.role} · HP ${effectiveBattleHp(nyxie)} · cattura — · ${nyxie.move} / ${nyxie.secondary} · ${nyxie.weakness}`),
+      pcButton(`SLOT 1 · NYXIE · ${nyxie.bonusText}`, `team:${NYXIE_ID}`, true));
+    for (const id of save.creatures) {
+      if (id === NYXIE_ID) continue;
+      const active = save.team.includes(id), creature = creatureById.get(id);
+      view.append(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name} · ${creature.bonusText}`,
+        `team:${id}`, !!battle || (!active && save.team.length >= MAX_TEAM)));
+    }
+    if (battle) view.append(pcElement("p", "pc-team-heading", "Squadra bloccata durante lo scontro."));
+    return view;
   }
   function renderPc() {
     pcActions.className = "pc-actions pc-surface";
     document.getElementById("dialog-text").textContent = "";
-    const nav = pcElement("div", "pc-nav");
-    nav.append(pcButton("SCATOLA NERA", "section:board"), pcButton("SQUADRA / HANGAR", "section:team"), pcButton("ATLANTE", "atlas"));
-    const craft = pcButton(`CAPSULE ${save.capsules} · FABBRICA (1 BIO + 1 METALLO)`, "craft", !canAfford({ polymer: 1, metal: 1 }));
-    craft.className = "pc-action pc-craft";
+    const nav = pcElement("nav", "pc-tabs");
+    nav.setAttribute("aria-label", "Schede del Core Bus");
+    nav.append(
+      pcTab("⬡", "CORE BUS", "upgrades", availableUpgradeCount()),
+      pcTab("◇", "ALBERO", "tree"),
+      pcTab("▣", "SCATOLE", "materials", availableInjectionCount()),
+      pcTab("⚙", "FABBRICA", "factory", (save.capsules < maxCapsules() && canAfford(capsuleCost()) ? 1 : 0) + (canAfford(patchCost()) ? 1 : 0)),
+      pcTab("◈", "SQUADRA", "team"),
+      pcTab("▤", "DIARIO", "journal", 0, "hub:journal"),
+      pcTab("✦", "ATLANTE", "atlas", 0, "atlas")
+    );
     const content = [nav];
-    if (pcSection === "board") {
-      const sources = {
-        polymer: "Verdalia · Talassa · nodi · COMUNE",
-        metal: "Spazio · Ferrox · relitti · COMUNE",
-        crystal: "Lunarga · Vetria · nodi · RARO",
-        isotope: "Sidera · Umbra · nodi · RARO"
-      };
-      const caches = pcElement("div", "resource-caches");
-      const icons = { polymer: "◉", metal: "⬡", crystal: "◇", isotope: "✦" };
-      for (const [id, material] of Object.entries(materialTypes)) {
-        const button = pcButton("", `cache:${id}`);
-        button.className = `resource-cache${selectedMaterial === id ? " is-selected" : ""}`;
-        button.append(pcElement("strong", "", `${icons[id]} ${material.category} · ${save.materials[id]}`),
-          pcElement("small", "", sources[id]));
-        caches.append(button);
-      }
-      content.push(caches);
-      if (selectedMaterial === "capsule") {
-        const inspector = pcElement("div", "material-inspector");
-        inspector.append(pcElement("strong", "", `⬡ CAPSULA · DISPOSITIVO · ${save.capsules} · FABBRICATO`),
-          pcElement("span", "", "Cos'è: contenitore di stasi portatile."),
-          pcElement("span", "", "Uso: cattura in combattimento."),
-          pcButton("FABBRICA · 1 BIO + 1 METALLO", "craft", !canAfford({ polymer: 1, metal: 1 })));
-        content.push(inspector);
-      } else if (selectedMaterial) {
-        const material = materialTypes[selectedMaterial];
-        const module = blackBoxModules.find(entry => entry.material === selectedMaterial);
-        const delivered = save.blackBox.delivered[module.id];
-        const next = [2, 4, 6, 10].find(total => total > delivered);
-        const amount = next === undefined ? 0 : next - delivered;
-        const inspector = pcElement("div", "material-inspector");
-        inspector.append(pcElement("strong", "", `${icons[selectedMaterial]} ${material.name} · ${material.category} · ${save.materials[selectedMaterial]} · ${material.rarity.toUpperCase()}`),
-          pcElement("span", "", `Cos'è: ${material.lore}.`),
-          pcElement("span", "", `Uso: ${module.name}${["polymer", "metal"].includes(selectedMaterial) ? " / Fabbrica capsule" : ""}.`),
-          pcButton(`${module.name} · ${10 - delivered} RESTANTI · INIETTA ${amount}`, `slot:${module.id}`, !amount || save.materials[selectedMaterial] < amount),
-          ...(["polymer", "metal"].includes(selectedMaterial) ? [pcButton(`FABBRICA · 1 BIO + 1 METALLO · ${save.capsules}`, "craft", !canAfford({ polymer: 1, metal: 1 }))] : []));
-        content.push(inspector);
-      }
-      content.push(renderBoard(), pcButton(`⬡ CAPSULA · ${save.capsules} · ISPEZIONA`, "cache:capsule"), craft);
-    }
-    else {
-      content.push(craft);
-      content.push(pcElement("p", "pc-team-heading", `SQUADRA ${save.team.length}/${MAX_TEAM} · HANGAR ${save.creatures.filter(id => !save.team.includes(id)).length}`));
-      content.push(pcElement("p", "companion-profile", `${nyxie.role} · HP ${nyxie.hp} · cattura — · ${nyxie.move} / ${nyxie.secondary} · ${nyxie.weakness}`));
-      content.push(pcButton(`SLOT 1 · NYXIE · ${nyxie.bonusText}`, `team:${NYXIE_ID}`, true));
-      for (const id of save.creatures) {
-        if (id === NYXIE_ID) continue;
-        const active = save.team.includes(id);
-        const creature = creatureById.get(id);
-        content.push(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name} · ${creature.bonusText}`, `team:${id}`, !!battle || (!active && save.team.length >= MAX_TEAM)));
-      }
-      if (battle) content.push(pcElement("p", "pc-team-heading", "Squadra bloccata durante lo scontro."));
-    }
+    if (pcSection === "upgrades") content.push(renderUpgradeView());
+    else if (pcSection === "tree") content.push(renderKernelTree());
+    else if (pcSection === "materials") content.push(renderMaterialsView());
+    else if (pcSection === "factory") content.push(renderFactoryView());
+    else content.push(renderTeamView());
+    content.push(pcElement("footer", "pc-legend", "A · CONFERMA / SBLOCCA     B · INDIETRO / CHIUDI"));
     pcActions.replaceChildren(...content);
     setWorkstationButtons(pcActions);
+    const focusAction = pcSection === "upgrades" && selectedUpgrade ? `upgrade:install:${selectedUpgrade}`
+      : pcSection === "tree" ? selectedKernelNode ? "kernel:clear" : "kernel:module:stasis"
+        : pcSection === "materials" ? selectedMaterial === "capsule" ? "craft:capsule"
+          : selectedMaterial ? `slot:${blackBoxModules.find(module => module.material === selectedMaterial)?.id}` : "cache:polymer"
+          : pcSection === "factory" ? "craft:capsule" : null;
+    if (focusAction) {
+      const index = workstationButtons.findIndex(button => button.dataset.pcAction === focusAction);
+      if (index >= 0) {
+        workstationButtons[workstationIndex]?.classList.remove("workstation-focus");
+        workstationIndex = index; workstationButtons[index].classList.add("workstation-focus");
+      }
+    }
     if (selectedModule) renderModule();
   }
-  function openPc(section = "board") {
+  function openPc(section = "upgrades") {
     if (signDialogOpen || pendingAction === "read-sign" || elapsed < signInputLockUntil) return;
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
     closeModule(); pcSection = section; battleView = false; dialog.classList.remove("battle-mode"); dialog.classList.add("pc-mode");
@@ -1564,13 +1851,45 @@
       flashCompact(`${module.name.toUpperCase()} · +${amount} · ${save.blackBox.delivered[module.id]}/10`);
       return;
     }
-    if (action.startsWith("section:")) { closeModule(); pcSection = action.slice(8); renderPc(); return; }
+    if (action.startsWith("section:")) {
+      closeModule(); selectedKernelNode = null; pcSection = action.slice(8); renderPc(); return;
+    }
+    if (action === "kernel:clear") { selectedKernelNode = null; renderPc(); return; }
+    if (action.startsWith("kernel:module:")) {
+      selectedKernelNode = `module:${action.slice("kernel:module:".length)}`; renderPc(); return;
+    }
+    if (action.startsWith("kernel:milestone:")) {
+      selectedKernelNode = `milestone:${action.slice("kernel:milestone:".length)}`; renderPc(); return;
+    }
+    if (action.startsWith("upgrade:select:")) {
+      selectedUpgrade = action.slice("upgrade:select:".length); renderPc(); return;
+    }
+    if (action === "upgrade:filter:maxed") {
+      upgradeFilters.hideMaxed = !upgradeFilters.hideMaxed; renderPc(); return;
+    }
+    if (action === "upgrade:filter:available") {
+      upgradeFilters.unlockableOnly = !upgradeFilters.unlockableOnly; renderPc(); return;
+    }
+    if (action.startsWith("upgrade:install:")) {
+      const branch = upgradeBranch(action.slice("upgrade:install:".length));
+      if (!branch || !unlockUpgrade(branch)) { flashCompact("POTENZIAMENTO BLOCCATO · REQUISITI O COSTO"); return; }
+      renderPc(); flashCompact(`${branch.name.toUpperCase()} · LIVELLO ${save.upgradeLevels[branch.id]}/${branch.levels.length}`);
+      return;
+    }
     if (action === "core" || action.startsWith("module:")) {
       selectedModule = action === "core" ? "core" : action.slice(7); renderModule(); return;
     }
     if (action.startsWith("atlas:")) { showAtlasEntry(action.slice(6)); return; }
-    if (action === "craft" && canAfford({ polymer: 1, metal: 1 })) {
-      spend({ polymer: 1, metal: 1 }); save.capsules++;
+    if (action === "craft" || action === "craft:capsule") {
+      const cost = capsuleCost();
+      if (save.capsules >= maxCapsules() || !canAfford(cost)) { flashCompact("FABBRICA · SCORTE O MATERIALI INSUFFICIENTI"); return; }
+      spend(cost); save.capsules = Math.min(maxCapsules(), save.capsules + 1 + activeBonuses().capsuleYield);
+      sound(660); dirty = true; persist(); renderPc(); return;
+    }
+    if (action === "craft:patch") {
+      const cost = patchCost();
+      if (!canAfford(cost)) { flashCompact("PATCH · MATERIALI INSUFFICIENTI"); return; }
+      spend(cost); save.patches++; sound(660); dirty = true; persist(); renderPc(); return;
     } else if (action.startsWith("deliver:")) {
       const module = blackBoxModules.find(entry => entry.id === action.slice(8));
       const delivered = module ? save.blackBox.delivered[module.id] : 10;
@@ -1580,12 +1899,6 @@
         save.materials[module.material] -= amount;
         save.blackBox.delivered[module.id] += amount;
         refreshBlackBoxProgress();
-      }
-    } else if (action.startsWith("upgrade:")) {
-      const upgrade = shipUpgrades.find(entry => entry.id === action.slice(8));
-      if (upgrade && !save.upgrades.includes(upgrade.id) &&
-          upgrade.requires.every(id => save.upgrades.includes(id)) && canAfford(upgrade.cost)) {
-        spend(upgrade.cost); save.upgrades.push(upgrade.id);
       }
     } else if (action.startsWith("team:")) {
       const id = action.slice(5);
@@ -1690,7 +2003,7 @@
   }
   function renderBattle(message) {
     lastBattleMessage = message;
-    const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
+    const creature = battle.creature, threshold = effectiveCaptureThreshold(creature);
     const fighter = battle.fighter ? creatureById.get(battle.fighter) : null;
     const opponentSprite = document.getElementById("opponent-sprite");
     const playerSprite = document.getElementById("player-sprite");
@@ -1712,7 +2025,7 @@
     opponentHp.className = `hp-fill${battle.hp / creature.maxHp <= .2 ? " hp-critical" : battle.hp / creature.maxHp <= .5 ? " hp-warning" : ""}`;
     document.getElementById("player-name").textContent = fighter ? fighter.name : "NAVICELLA";
     document.getElementById("player-level").textContent = fighter ? `LV ${String(fighter.level).padStart(2, "0")}` : "UNITÀ";
-    const playerMaxHp = fighter ? fighter.hp : 100;
+    const playerMaxHp = fighter ? effectiveBattleHp(fighter) : 100 + activeBonuses().hullHp;
     const currentPlayerHp = fighter ? battle.teamHp[fighter.id] : battle.shipHp;
     document.getElementById("player-hp-value").textContent = `${currentPlayerHp}/${playerMaxHp}`;
     playerHp.style.width = `${Math.max(0, currentPlayerHp / playerMaxHp * 100)}%`;
@@ -1727,9 +2040,9 @@
     document.getElementById("dialog-kicker").textContent = battle.turnOwner === "player" ? "TURNO · TELEMETRIA ALLEATA" : "TURNO · SEGNALE OSTILE";
     document.getElementById("dialog-title").textContent = creature.name;
     const allyStatus = fighter
-      ? `In campo: ${fighter.name} · ${battle.teamHp[fighter.id]}/${fighter.hp || 80} HP`
-      : `Nave: ${battle.shipHp}/100 HP`;
-    document.getElementById("dialog-text").textContent = `${message}\n${creature.name}: ${battle.hp}/${creature.maxHp} HP · ${creature.type}${battle.bus.enemyConfused ? " · CONFUSO" : ""}\n${allyStatus}${battle.bus.allyConfused ? " · CONFUSO" : ""}\nCattura: 1–${threshold} HP · Capsule: ${save.capsules}`;
+      ? `In campo: ${fighter.name} · ${battle.teamHp[fighter.id]}/${playerMaxHp} HP`
+      : `Nave: ${battle.shipHp}/${playerMaxHp} HP`;
+    document.getElementById("dialog-text").textContent = `${message}\n${creature.name}: ${battle.hp}/${creature.maxHp} HP · ${creature.type}${battle.bus.enemyConfused ? " · CONFUSO" : ""}\n${allyStatus}${battle.bus.allyConfused ? " · CONFUSO" : ""}\nCattura: 1–${threshold} HP · Capsule: ${save.capsules} · Patch: ${save.patches}`;
     const actions = [];
     if (battle.bus.busy) {
       battleActionButtons = []; pcActions.replaceChildren(); return;
@@ -1744,8 +2057,13 @@
       });
     } else if (battle.bus.menu === "bag") {
       actions.push(battleButton(`CAPSULA · ${save.capsules}`, "capture", 0));
-      const reserved = battleButton("OGGETTI TATTICI · BLOCCATI", "reserved", 1);
-      reserved.disabled = true; actions.push(reserved);
+      const slots = activeBonuses().tacticalSlots;
+      const patchButton = battleButton(
+        slots ? `PATCH · ${save.patches} · ${battle.bus.itemsUsed}/${slots} SLOT` : "PATCH · SERVE STIVA",
+        "item:patch", 1
+      );
+      patchButton.disabled = !slots || !save.patches || battle.bus.itemsUsed >= slots;
+      actions.push(patchButton);
       for (const id of save.team) if (id !== battle.fighter && battle.teamHp[id] > 0) {
         actions.push(battleButton(`CAMBIA · ${creatureById.get(id).name} (${battle.teamHp[id]} HP)`, `switch:${id}`, actions.length));
       }
@@ -1763,15 +2081,15 @@
     resetJoystick(); resetDialogScroll(); bullets = []; blockFire = true; dialogOpen = true; battleView = true; dialog.hidden = false; pcActions.hidden = false; dialog.classList.add("battle-mode");
     document.getElementById("dialog-close").hidden = true;
     notice.classList.add("battle-toast");
-    const teamHp = Object.fromEntries(save.team.map(id => [id, creatureById.get(id).hp || 80]));
+    const teamHp = Object.fromEntries(save.team.map(id => [id, effectiveBattleHp(creatureById.get(id))]));
     const fighter = save.team[0] ? creatureById.get(save.team[0]) : null;
     const opponentFirst = fighter && (creature.spd > fighter.spd ||
       (creature.spd === fighter.spd && creature.level > fighter.level));
     battle = {
-      creature, hp: creature.maxHp, shipHp: 100, teamHp, fighter: fighter?.id || null, turn: 0,
+      creature, hp: creature.maxHp, shipHp: 100 + activeBonuses().hullHp, teamHp, fighter: fighter?.id || null, turn: 0,
       turnOwner: opponentFirst ? "opponent" : "player", window: false, revived: false, guard: false,
       hinder: false, allyGuard: false, allyBoost: false, lastAction: "player",
-      bus: { menu: "main", busy: false, delay: 0, next: "", allyConfused: 0, enemyConfused: 0, allyShield: false, enemyShield: false }
+      bus: { menu: "main", busy: false, delay: 0, next: "", allyConfused: 0, enemyConfused: 0, enemyStasis: 0, itemsUsed: 0, allyShield: false, enemyShield: false }
     };
     if (musicUnlocked && save.settings.music && !document.hidden) music.start("battle");
     captureConfirmPending = false; battleActionIndex = 0;
@@ -1784,9 +2102,11 @@
     if (opponentFirst) enemyTurn(`${creature.name} agisce per primo.`);
   }
   const typeAdvantage = { luce:"ombra", ombra:"fluido", fluido:"metallo", metallo:"luce" };
-  function battleDamage(actor, target, move, shield) {
+  function battleDamage(actor, target, move, shield, player = false) {
     const type = typeAdvantage[move.type] === target.type ? 1.5 : typeAdvantage[target.type] === move.type ? .75 : 1;
-    return Math.max(1, Math.round(actor.atk / target.def * move.power * .45 * type * (shield ? .5 : 1)));
+    const bonus = activeBonuses();
+    const atlasBoost = player ? bonus.atlasStats * save.seen.length : 0;
+    return Math.max(1, Math.round(actor.atk * (1 + bonus.weaponDamage + atlasBoost) / target.def * move.power * .45 * type * (shield ? .5 : 1)));
   }
   function queueBattle(next, message) {
     battle.bus.busy = true; battle.bus.next = next; battle.bus.delay = 1.2;
@@ -1803,16 +2123,17 @@
     const shield = player ? "allyShield" : "enemyShield";
     const targetConfusion = player ? "enemyConfused" : "allyConfused";
     const targetShield = player ? "enemyShield" : "allyShield";
+    const actorMaxHp = player ? effectiveBattleHp(actor) : actor.maxHp;
     if (battle.bus[confusion] > 0) {
       battle.bus[confusion]--;
       if (Math.random() < .33) {
-        const damage = Math.max(1, Math.round(actor.hp * .08));
+        const damage = Math.max(1, Math.round(actorMaxHp * .08));
         setOwn(Math.max(0, ownHp() - damage));
         return `${actor.name} è confuso e si colpisce: ${damage} danni.`;
       }
     }
     if (move.effect === "heal") {
-      const restored = Math.min(actor.hp - ownHp(), Math.ceil(actor.hp * move.fraction));
+      const restored = Math.min(actorMaxHp - ownHp(), Math.ceil(actorMaxHp * move.fraction));
       setOwn(ownHp() + restored);
       return `${actor.name} usa ${move.name}: recupera ${restored} HP.`;
     }
@@ -1821,15 +2142,22 @@
       return `${actor.name} usa ${move.name}: prossimo danno dimezzato.`;
     }
     if (move.effect === "confuse") {
-      battle.bus[targetConfusion] = 2;
-      return `${actor.name} usa ${move.name}: ${target.name} è confuso per 2 turni.`;
+      if (!player && Math.random() < activeBonuses().debuffResistance) {
+        return `${target.name} resiste al debuff.`;
+      }
+      const duration = 2 + (player ? activeBonuses().debuffDuration : 0);
+      battle.bus[targetConfusion] = duration;
+      return `${actor.name} usa ${move.name}: ${target.name} è confuso per ${duration} turni.`;
     }
-    const damage = battleDamage(actor, target, move, battle.bus[targetShield]);
+    let damage = battleDamage(actor, target, move, battle.bus[targetShield], player);
+    if (!player) damage = Math.max(1, Math.round(damage * (1 - activeBonuses().damageReduction)));
     battle.bus[targetShield] = false;
     const floor = move.nonlethal ? 1 : 0;
     const actual = targetHp() - Math.max(floor, targetHp() - damage);
     setTarget(targetHp() - actual);
-    return `${actor.name} usa ${move.name}: ${actual} danni ${move.type}.`;
+    const stunned = player && Math.random() < activeBonuses().stasisChance;
+    if (stunned) battle.bus.enemyStasis = 1;
+    return `${actor.name} usa ${move.name}: ${actual} danni ${move.type}.${stunned ? ` ${target.name} in stasi: turno interrotto.` : ""}`;
   }
   function finishBattleMove(message, next) {
     if (battle.hp === 0 && battle.creature.id === "aurexis" && !battle.revived) {
@@ -1844,11 +2172,24 @@
       battle.bus.allyConfused = 0; battle.bus.allyShield = false;
       message += ` ${fainted} è KO. Entra ${creatureById.get(battle.fighter).name}.`;
     }
+    if (next === "enemy" && battle.fighter && activeBonuses().hullRegen) {
+      const fighter = creatureById.get(battle.fighter), maxHp = effectiveBattleHp(fighter);
+      const restored = Math.min(maxHp - battle.teamHp[battle.fighter], Math.ceil(maxHp * activeBonuses().hullRegen));
+      if (restored > 0) {
+        battle.teamHp[battle.fighter] += restored;
+        message += ` Scafo ripristina ${restored} HP.`;
+      }
+    }
     queueBattle(next, message);
   }
   function enemyTurn(message = "") {
     if (!battle || !battle.fighter) return;
     battle.turn++; battle.turnOwner = "opponent"; battle.lastAction = "opponent";
+    if (battle.bus.enemyStasis > 0) {
+      battle.bus.enemyStasis--;
+      queueBattle(`${message} ${battle.creature.name} resta in stasi: turno perso.`.trim(), "ready");
+      return;
+    }
     const moves = battle.creature.moves;
     finishBattleMove(`${message} ${resolveBattleMove(false, moves[Math.floor(Math.random() * moves.length)])}`.trim(), "ready");
   }
@@ -1883,8 +2224,13 @@
     }
     if (action === "capture:confirm" && captureConfirmPending) {
       captureConfirmPending = false;
-      const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
-      if (save.creatures.includes(creature.id)) { renderBattle("Specie già catturata: nessuna capsula consumata."); return; }
+      const creature = battle.creature, threshold = effectiveCaptureThreshold(creature);
+      if (save.creatures.includes(creature.id)) {
+        const recovered = activeBonuses().duplicateRecovery > 0 && !save.recoveredDuplicates.includes(creature.id);
+        if (recovered) { save.recoveredDuplicates.push(creature.id); save.parts += activeBonuses().duplicateRecovery; dirty = true; persist(); }
+        renderBattle(recovered ? "Specie già catturata: capsula integra, componente recuperato." : "Specie già catturata: nessuna capsula consumata.");
+        return;
+      }
       if (battle.hp > threshold || battle.hp <= 0) { renderBattle("La creatura non è nella zona di cattura: nessuna capsula consumata."); return; }
       if (!save.capsules) { renderBattle("Capsule esaurite. Fabbricane nel Core Bus."); return; }
       save.capsules--; save.creatures.push(creature.id);
@@ -1910,6 +2256,17 @@
       battle.fighter = id; battle.bus.allyConfused = 0; battle.bus.allyShield = false;
       battle.lastAction = "player"; queueBattle("enemy", `Entra in campo ${creatureById.get(id).name}.`); return;
     }
+    if (action === "item:patch" && battle.bus.menu === "bag") {
+      const bonus = activeBonuses(), fighter = creatureById.get(battle.fighter);
+      if (!bonus.tacticalSlots || !save.patches || battle.bus.itemsUsed >= bonus.tacticalSlots || !fighter) return;
+      const maxHp = effectiveBattleHp(fighter);
+      const restored = Math.min(maxHp - battle.teamHp[fighter.id], Math.ceil(maxHp * (.25 + bonus.patchEffect + bonus.patchRecovery)));
+      if (restored <= 0) { renderBattle(`${fighter.name} è già al massimo HP.`); return; }
+      save.patches--; battle.bus.itemsUsed++; battle.teamHp[fighter.id] += restored;
+      dirty = true; persist(); battle.lastAction = "player";
+      finishBattleMove(`${fighter.name} usa una Patch: recupera ${restored} HP.`, "enemy");
+      return;
+    }
     if (!action.startsWith("move:") || battle.bus.menu !== "moves") return;
     const index = Number(action.slice(5)), move = creatureById.get(battle.fighter).moves[index];
     if (!Number.isInteger(index) || !move) return;
@@ -1920,7 +2277,8 @@
     const active = save.team.map(id => creatureById.get(id).name);
     const hangar = save.creatures.filter(id => !save.team.includes(id)).map(id => creatureById.get(id).name);
     const repaired = save.blackBox.repaired.length;
-    openDialog("STIVA", "Inventario", `${resourceLines()}\n\nCapsule di cattura: ${save.capsules}\nSquadra attiva (${active.length}/${MAX_TEAM}): ${active.join(", ") || "vuota"}\nHangar: ${hangar.join(", ") || "vuoto"}\n\nScatola Nera: ${repaired}/${blackBoxModules.length} moduli ripristinati\nPotenziamenti installati: ${save.upgrades.length}/${shipUpgrades.length}\nReliquie: ${save.relics.length ? allRelics.filter(item => save.relics.includes(item.id)).map(item => item.title).join(", ") : "nessuna"}\n\nQuattro categorie di risorse, sei posti in squadra e ancora nessun dannato cassetto per la roba.`);
+    const upgradeLevels = Object.values(save.upgradeLevels).reduce((sum, level) => sum + level, 0);
+    openDialog("STIVA", "Inventario", `${resourceLines()}\n\nCapsule: ${save.capsules}/${maxCapsules()} · Patch: ${save.patches} · Componenti: ${save.parts}\nSquadra attiva (${active.length}/${MAX_TEAM}): ${active.join(", ") || "vuota"}\nHangar: ${hangar.length} · Scatola Nera: ${repaired}/${blackBoxModules.length}\nPotenziamenti: ${upgradeLevels} livelli attivi su 31\nReliquie: ${save.relics.length ? allRelics.filter(item => save.relics.includes(item.id)).map(item => item.title).join(", ") : "nessuna"}`);
   }
   function inventoryEntries() {
     const entries = Object.entries(materialTypes).map(([id, material]) => ({
@@ -1931,6 +2289,10 @@
       id: "capsules", name: "Capsule", quantity: save.capsules,
       description: "Contenitori di stasi per la cattura di fauna indebolita.", artwork: materialArtwork("#a4e7d2")
     });
+    entries.push(
+      { id: "patches", name: "Patch tattiche", quantity: save.patches, description: "Riparatori consumabili; in battaglia occupano uno slot Stiva.", artwork: materialArtwork("#87dcaa") },
+      { id: "parts", name: "Componenti", quantity: save.parts, description: "Ferraglia di precisione usata per installare i potenziamenti.", artwork: materialArtwork("#d4c77c") }
+    );
     for (const id of save.relics) {
       const relic = allRelics.find(item => item.id === id);
       if (relic) entries.push({ id: `relic:${id}`, name: relic.title, quantity: 1, description: relic.text, artwork: relicArtworkSource(id) });
@@ -2076,7 +2438,7 @@
         if (stage !== 2) {
           journey.nodes[journey.planet] = 2;
           const material = blackBoxModules[planets.findIndex(entry => entry.id === journey.planet) % blackBoxModules.length].material;
-          save.materials[material] += 2;
+          save.materials[material] += 2 + activeBonuses().conversionYield;
         }
         save.relics.push(relic.id);
         const material = blackBoxModules[planets.findIndex(entry => entry.id === journey.planet) % blackBoxModules.length].material;
@@ -2131,6 +2493,7 @@
     }
     if (state !== "playing") return;
     if (control === "b") { goBack(); return; }
+    if (control === "dash") { activateDash(); return; }
     if (signDialogOpen && control !== "a") return;
     if (introIndex >= 0 && control !== "a") return;
     if (battleView) { if (control === "a") activateBattleFocus(); return; }
@@ -2174,9 +2537,15 @@
     if (pcSection === "inventory") { closeDialog(); return; }
     if (pcSection === "relic-detail") { renderRelicArchive(); return; }
     if (pcSection === "relic-archive") { closeDialog(); return; }
+    if (dialog.className.includes("pc-mode") && pcSection === "tree" && selectedKernelNode) {
+      selectedKernelNode = null; renderPc(); return;
+    }
     if (dialog.className.includes("pc-mode") && selectedMaterial) { selectedMaterial = null; workstationIndex = 0; renderPc(); return; }
-    if (dialog.className.includes("pc-mode") && pcSection !== "board") {
-      pcSection = "board"; renderPc(); return;
+    if (dialog.className.includes("pc-mode") && pcSection === "upgrades" && selectedUpgrade) {
+      selectedUpgrade = null; renderPc(); return;
+    }
+    if (dialog.className.includes("pc-mode") && pcSection !== "upgrades") {
+      selectedKernelNode = null; pcSection = "upgrades"; renderPc(); return;
     }
     closeDialog();
   }
@@ -2221,7 +2590,7 @@
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, end);
   });
   const keyMap = { ArrowUp:"up", w:"up", ArrowDown:"down", s:"down", ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right",
-    z:"a", x:"b", Escape:"b", Backspace:"b", p:"pc", l:"atlas", Enter:"start", Shift:"select" };
+    z:"a", x:"b", Escape:"b", Backspace:"b", p:"pc", l:"atlas", Enter:"start", Shift:"select", Space:"dash" };
   window.addEventListener("keydown", event => {
     startMusic();
     if (event.target && event.target.tagName === "INPUT") return;
@@ -2276,13 +2645,22 @@
     bullets.push({ x: save.player.x + save.heading.x * 32, y: save.player.y + save.heading.y * 32, vx: save.heading.x * speed, vy: save.heading.y * speed, life: 1.4 });
     shot = Math.max(.09, .22 - activeBonuses().fireRate);
   }
+  function activateDash() {
+    const bonus = activeBonuses();
+    if (dialogOpen || !bonus.dashSpeed || dashCooldown > 0) return;
+    dashTime = .22; dashCooldown = Math.max(.3, 1.2 - bonus.dashCooldown);
+    sound(820);
+  }
   function collectResource(rock) {
     if (save.destroyed.includes(rock.id)) return;
     save.destroyed.push(rock.id);
     const found = materialTypes[rock.material];
-    save.materials[rock.material]++; dirty = true; persist(); updateHud();
+    const yieldCount = 1 + activeBonuses().conversionYield;
+    save.materials[rock.material] += yieldCount;
+    if (rock.material === "metal") save.parts++;
+    dirty = true; persist(); updateHud();
     burst(rock.x, rock.y, found.color); sound(720);
-    flash(`+1 ${found.name} · materiale comune · «${found.reaction}»`);
+    flash(`+${yieldCount} ${found.name}${rock.material === "metal" ? " · +1 componente" : ""} · «${found.reaction}»`);
   }
   function update(dt) {
     if (resetInProgress) return;
@@ -2294,13 +2672,20 @@
     }
     if (state !== "playing" || dialogOpen) return;
     shot -= dt; saveClock += dt;
+    dashTime = Math.max(0, dashTime - dt); dashCooldown = Math.max(0, dashCooldown - dt);
     const keyboardX = Number(held.has("right")) - Number(held.has("left")), keyboardY = Number(held.has("down")) - Number(held.has("up"));
     const length = Math.hypot(keyboardX, keyboardY);
     const dx = length ? keyboardX / length : stickX, dy = length ? keyboardY / length : stickY;
-    const magnitude = Math.hypot(dx, dy), speed = 215 * (1 + activeBonuses().speed);
+    const magnitude = Math.hypot(dx, dy), bonus = activeBonuses(), speed = 215 * (1 + bonus.speed);
     if (magnitude > 0) {
-      save.player.x = Math.max(25, Math.min(SIZE - 25, save.player.x + dx * speed * dt));
-      save.player.y = Math.max(25, Math.min(SIZE - 25, save.player.y + dy * speed * dt));
+      movementSpeed = bonus.acceleration
+        ? movementSpeed + (speed - movementSpeed) * Math.min(1, dt * (4 + bonus.acceleration))
+        : speed;
+    } else movementSpeed = 215;
+    if (magnitude > 0) {
+      const dashMultiplier = dashTime > 0 ? 1 + bonus.dashSpeed : 1;
+      save.player.x = Math.max(25, Math.min(SIZE - 25, save.player.x + dx * movementSpeed * dashMultiplier * dt));
+      save.player.y = Math.max(25, Math.min(SIZE - 25, save.player.y + dy * movementSpeed * dashMultiplier * dt));
       save.heading = { x: dx / magnitude, y: dy / magnitude }; dirty = true; discover();
       const marker = document.getElementById("map-player");
       if (marker) { marker.style.left = `${(save.player.x % CELL) / CELL * 100}%`; marker.style.top = `${(save.player.y % CELL) / CELL * 100}%`; }
@@ -2566,6 +2951,17 @@
       for (const relic of save.world === "planet" && journey.planet === "verdalia" ? relics : []) if (!save.relics.includes(relic.id)) {
         drawRelic(relic, 46);
         label("RELIQUIA", relic.x, relic.y - 30, "#fff4b6");
+      }
+      if (save.world === "planet" && activeBonuses().rareHighlight) {
+        ctx.save(); ctx.strokeStyle = "#ffe477"; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.arc(materialNode.x, materialNode.y, 52, 0, Math.PI * 2); ctx.stroke();
+        if (!save.relics.includes(`relic-core:${journey.planet}`)) {
+          ctx.beginPath(); ctx.arc(materialNode.x, materialNode.y, 64, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (!journey.scans.includes(journey.planet)) {
+          ctx.beginPath(); ctx.arc(scanPoint.x, scanPoint.y, 32, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
       }
       if (save.world === "planet" && !journey.scans.includes(journey.planet)) {
         circle(scanPoint.x, scanPoint.y, 16, "#c1a8da"); label("SONDA", scanPoint.x, scanPoint.y - 28, "#e5d5ef");

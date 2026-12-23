@@ -44,8 +44,16 @@ function game(initial, shared = {}, options = {}) {
       this.style = { setProperty() {} }; this.listeners = new Map(); this.firstChild = { textContent: "" };
       this.classes = new Set();
       this.classList = {
-        add: (...names) => { names.forEach(name => this.classes.add(name)); this.className = [...this.classes].join(" "); },
-        remove: (...names) => { names.forEach(name => this.classes.delete(name)); this.className = [...this.classes].join(" "); }
+        add: (...names) => {
+          const current = new Set(String(this.className).split(/\s+/).filter(Boolean));
+          names.forEach(name => { this.classes.add(name); current.add(name); });
+          this.className = [...current].join(" ");
+        },
+        remove: (...names) => {
+          const current = new Set(String(this.className).split(/\s+/).filter(Boolean));
+          names.forEach(name => { this.classes.delete(name); current.delete(name); });
+          this.className = [...current].join(" ");
+        }
       };
     }
     addEventListener(type, fn) { this.listeners.set(type, fn); }
@@ -483,11 +491,13 @@ test("quantità generiche e completamenti legacy non sbloccano log o messaggio f
     blackBox: { repaired: ["stasis", "telemetry", "optics", "memory"] }
   }));
   g.start(); g.press("p");
+  clickPcAction(g, "section:tree");
+  clickPcAction(g, "kernel:module:stasis");
   clickPcAction(g, "module:stasis");
   assert.match(contentText(g.node("module-content")), /celle 0\/9/);
   assert.match(contentText(g.node("module-content")), /LOG SIGILLATO/);
   assert.doesNotMatch(contentText(g.node("module-content")), /LOG 01 ·/);
-  g.press("z");
+  g.node("module-close").listeners.get("click")();
   clickPcAction(g, "core");
   assert.match(contentText(g.node("module-content")), /vecchio completamento archiviato/);
   assert.doesNotMatch(contentText(g.node("module-content")), /MESSAGGIO FINALE|LOG 01 ·/);
@@ -513,13 +523,16 @@ test("nove celle richiedono componenti consegnati e ricerca prima di decifrare i
     }
   });
   const g = game(state); g.start(); g.press("p");
+  clickPcAction(g, "section:tree");
   for (const id of ["stasis", "telemetry", "optics", "memory"]) {
+    clickPcAction(g, `kernel:module:${id}`);
     clickPcAction(g, `module:${id}`);
     for (let i = 0; i < 4; i++) clickPcAction(g, `deliver:${id}`);
     assert.match(contentText(g.node("module-content")), /9\/9 · MODULO DECIFRATO/);
     assert.match(contentText(g.node("module-content")), /LOG 0[1-4] ·/);
     assert.equal(g.saved().blackBox.cells[id].filter(Boolean).length, 9);
-    g.press("z");
+    g.node("module-close").listeners.get("click")();
+    clickPcAction(g, "section:tree");
   }
   assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
   clickPcAction(g, "core");
@@ -851,6 +864,7 @@ test("completamento totale raggiunge 100% solo con tutte le superfici e le attiv
 test("Core Bus seleziona materiale, inietta solo nello slot compatibile e B chiude l'inspector", () => {
   const g = game(fixture("space", 800, 1000, { materials: { polymer: 2, metal: 0, crystal: 0, isotope: 0 } }));
   g.start(); g.press("p");
+  clickPcAction(g, "section:materials");
   clickPcAction(g, "cache:polymer");
   assert.match(contentText(g.node("pc-actions")), /Stasi & Sintesi · 10 RESTANTI · INIETTA 2/);
   g.press("z");
@@ -860,14 +874,16 @@ test("Core Bus seleziona materiale, inietta solo nello slot compatibile e B chiu
   g.press("x");
   assert.doesNotMatch(contentText(g.node("pc-actions")), /Cos'è:/);
   assert.equal(g.node("dialog").hidden, false);
-  clickPcAction(g, "cache:capsule");
-  assert.match(contentText(g.node("pc-actions")), /contenitore di stasi/);
+  clickPcAction(g, "section:factory");
+  assert.match(contentText(g.node("pc-actions")), /FABBRICA CAPSULE/);
+  assert.match(contentText(g.node("pc-actions")), /CAPSULE 0\/20/);
 
   const keyboard = game(fixture("space", 800, 1000, { materials: { polymer: 2, metal: 0, crystal: 0, isotope: 0 } }));
   keyboard.start(); keyboard.press("p");
-  keyboard.press("ArrowRight"); keyboard.press("ArrowRight"); keyboard.press("ArrowRight");
+  clickPcAction(keyboard, "section:materials");
+  keyboard.press("z");
   assert.match(contentText(keyboard.node("pc-actions")), /Cos'è: fluido polimerico/);
-  keyboard.press("z"); keyboard.press("z");
+  keyboard.press("z");
   assert.equal(keyboard.saved().blackBox.delivered.stasis, 2);
 });
 
@@ -877,7 +893,8 @@ test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", ()
     heading: { x: 1, y: 0 }, materials: { polymer: 1, metal: 1, crystal: 0, isotope: 0 }
   }));
   g.start(); g.press("p");
-  clickPcAction(g, "craft");
+  clickPcAction(g, "section:factory");
+  clickPcAction(g, "craft:capsule");
   assert.equal(g.saved().capsules, 1);
   g.press("p"); g.press("z");
   battleAction(g, "attack"); battleAction(g, "weak");
@@ -906,55 +923,63 @@ test("la squadra è limitata a sei e le creature in più restano nell'hangar", (
   assert.equal(g.saved().team.includes("troll"), false);
 });
 
-test("l'albero del PC applica prerequisiti e costi delle rimappature", () => {
+test("i rami upgrade applicano costi, prerequisiti e progressione persistente", () => {
   const g = game(fixture("space", 800, 1000, {
-    materials: { polymer: 5, metal: 5, crystal: 10, isotope: 4 }
+    materials: { polymer: 8, metal: 10, crystal: 10, isotope: 8 },
+    parts: 10,
+    blackBox: blackBoxFixture(["stasis"])
   }));
   g.start(); g.press("p");
-  clickPcAction(g, "module:optics");
-  assert.equal(findAction(g, "upgrade:phase").disabled, true);
-  clickPcAction(g, "upgrade:phase");
-  assert.deepEqual(g.saved().upgrades, []);
-  g.press("x"); clickPcAction(g, "module:telemetry");
-  clickPcAction(g, "upgrade:vector");
-  g.press("x"); clickPcAction(g, "module:optics");
-  clickPcAction(g, "upgrade:phase");
-  clickPcAction(g, "upgrade:causal");
-  assert.deepEqual(g.saved().upgrades, ["vector", "phase", "causal"]);
-  assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
-  clickPcAction(g, "section:team");
-  assert.match(contentText(g.node("pc-actions")), /Portata cattura \+5/i);
+  clickPcAction(g, "upgrade:select:engine");
+  clickPcAction(g, "upgrade:install:engine");
+  assert.equal(g.saved().upgradeLevels.engine, 1);
+  assert.equal(g.saved().parts, 9);
+  assert.equal(g.saved().materials.polymer, 6);
+  assert.equal(g.saved().materials.metal, 8);
+  const restored = game(null, g.shared);
+  restored.start();
+  assert.equal(restored.saved().upgradeLevels.engine, 1);
+  assert.deepEqual(restored.saved().upgrades, []);
+
+  restored.press("p"); clickPcAction(restored, "section:tree");
+  clickPcAction(restored, "kernel:milestone:1");
+  assert.match(contentText(restored.node("pc-actions")), /MILESTONE 01/);
+  clickPcAction(restored, "upgrade:install:kernel");
+  assert.equal(restored.saved().upgradeLevels.kernel, 1);
 });
 
-test("nodi e cavi riflettono il salvataggio e il pannello si chiude senza uscire dal PC", () => {
+test("l'albero della Scatola Nera mostra nodi attivi e callout richiudibili", () => {
   const blackBox = blackBoxFixture(["telemetry"]);
   blackBox.delivered.telemetry = 10;
   blackBox.cells.telemetry.fill(true);
   const g = game(fixture("space", 800, 1000, {
     materials: { polymer: 3, metal: 0, crystal: 0, isotope: 0 },
-    blackBox, capsules: 2
+    blackBox, capsules: 2, parts: 1
   }));
   g.start(); g.press("p");
-  const cables = descendants(g.node("pc-actions")).filter(item => item["data-module"]);
-  assert.equal(cables.length, 4);
-  assert.match(cables.find(item => item["data-module"] === "telemetry").class, /is-active/);
-  assert.doesNotMatch(cables.find(item => item["data-module"] === "stasis").class, /is-active/);
-  assert.match(contentText(findAction(g, "craft")), /CAPSULE 2/);
+  clickPcAction(g, "section:tree");
+  const moduleNodes = descendants(g.node("pc-actions")).filter(item => item.dataset.pcAction?.startsWith("kernel:module:"));
+  assert.equal(moduleNodes.length, 4);
+  assert.match(moduleNodes.find(item => item.dataset.pcAction === "kernel:module:telemetry").className, /state-active/);
+  assert.match(moduleNodes.find(item => item.dataset.pcAction === "kernel:module:stasis").className, /state-locked/);
+  clickPcAction(g, "kernel:module:stasis");
   clickPcAction(g, "module:stasis");
   assert.match(contentText(g.node("module-content")), /consegnati al modulo: 0\/10/);
   assert.equal(findAction(g, "deliver:stasis").disabled, false);
   g.node("module-backdrop").listeners.get("click")({ target: g.node("module-backdrop") });
   assert.equal(g.node("module-backdrop").hidden, true);
   assert.equal(g.node("dialog").hidden, false);
-  g.press("z");
+  g.node("module-close").listeners.get("click")();
   assert.equal(g.saved().blackBox.delivered.stasis, 0);
-  clickPcAction(g, "module:telemetry");
+  clickPcAction(g, "section:tree");
+  clickPcAction(g, "kernel:module:telemetry"); clickPcAction(g, "module:telemetry");
   assert.match(contentText(g.node("module-content")), /9\/9 · MODULO DECIFRATO/);
   assert.match(contentText(g.node("module-content")), /LOG 02/);
   g.node("module-close").listeners.get("click")();
   assert.equal(g.node("module-backdrop").hidden, true);
   const restored = game(null, g.shared);
-  restored.start(); restored.press("p"); clickPcAction(restored, "module:telemetry");
+  restored.start(); restored.press("p"); clickPcAction(restored, "section:tree");
+  clickPcAction(restored, "kernel:module:telemetry"); clickPcAction(restored, "module:telemetry");
   assert.match(contentText(restored.node("module-content")), /9\/9 · MODULO DECIFRATO/);
 });
 
@@ -1318,12 +1343,14 @@ test("ogni creatura attiva ha una sprite PNG trasparente a risoluzione piena", (
 
 test("scatola nera e albero sono raggiungibili dal PC", () => {
   const g = game(fixture("space", 800, 1000));
-  g.start(); g.press("p");
+  g.start(); g.press("p"); clickPcAction(g, "section:tree");
+  clickPcAction(g, "kernel:module:stasis");
   clickPcAction(g, "module:stasis");
   assert.ok(findAction(g, "deliver:stasis"));
-  g.press("z"); clickPcAction(g, "module:telemetry");
-  assert.ok(findAction(g, "upgrade:vector"));
+  g.node("module-close").listeners.get("click")(); clickPcAction(g, "section:tree");
+  clickPcAction(g, "kernel:module:telemetry"); clickPcAction(g, "module:telemetry");
   assert.match(contentText(g.node("module-content")), /Frammenti di scafo/);
-  g.press("z"); clickPcAction(g, "module:optics");
+  g.node("module-close").listeners.get("click")(); clickPcAction(g, "section:tree");
+  clickPcAction(g, "kernel:module:optics"); clickPcAction(g, "module:optics");
   assert.match(contentText(g.node("module-content")), /· raro ·/);
 });
