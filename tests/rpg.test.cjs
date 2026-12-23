@@ -5,6 +5,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
+const dialogueSource = fs.readFileSync(path.join(__dirname, "..", "dialogue.js"), "utf8");
 const key = "cosmo-pixel-rpg-v1";
 
 function fixture(world, x, y, extra = {}) {
@@ -81,6 +82,7 @@ function game(initial, shared = {}, options = {}) {
   };
   const sandbox = { document, window, localStorage, innerWidth: 390, innerHeight: 844, Math, Number, JSON, Set, Map, Array, Error,
     requestAnimationFrame: fn => { callback = fn; } };
+  vm.runInNewContext(dialogueSource, sandbox);
   vm.runInNewContext(source, sandbox);
   function frame(count = 1) { for (let i = 0; i < count; i++) { time += 50; callback(time); } }
   function press(keyName) {
@@ -88,7 +90,7 @@ function game(initial, shared = {}, options = {}) {
     events.get("keydown")(event); events.get("keyup")(event);
   }
   function start() { press("Enter"); frame(2); }
-  return { node, frame, press, start, shared, document, events, saved: () => JSON.parse(shared[key]) };
+  return { node, frame, press, start, shared, document, events, window, saved: () => JSON.parse(shared[key]) };
 }
 
 function clickPcAction(g, action) {
@@ -319,13 +321,39 @@ test("A estrae direttamente una risorsa e la rimuove permanentemente", () => {
   assert.equal(g.saved().materials.polymer, 1);
 });
 
+test("Nyxie è lo slot iniziale fisso, migra nei vecchi salvataggi e risponde al tocco", () => {
+  const fresh = game();
+  fresh.start();
+  assert.deepEqual(fresh.saved().team, ["nyxie_0"]);
+  const legacy = fixture("planet", 1190, 1660, { creatures: ["ronzio"], team: ["ronzio"] });
+  const g = game(legacy);
+  g.start();
+  assert.deepEqual(g.saved().team, ["nyxie_0", "ronzio"]);
+  assert.equal(g.saved().creatures.includes("nyxie_0"), false);
+  g.node("game").listeners.get("pointerdown")({
+    clientX: 57, clientY: 57, isPrimary: true, preventDefault() {}
+  });
+  assert.equal(g.node("notice").hidden, false);
+  assert.match(g.node("notice").textContent, /Nyxie/i);
+  assert.ok(g.node("notice").classes.has("notice-compact"));
+  g.press("p"); clickPcAction(g, "section:team");
+  assert.equal(findAction(g, "team:nyxie_0").disabled, true);
+  assert.match(contentText(g.node("pc-actions")), /HP 90 · cattura — · Arco di scarto \/ Ping di telemetria/);
+  clickPcAction(g, "team:nyxie_0");
+  assert.deepEqual(g.saved().team, ["nyxie_0", "ronzio"]);
+});
+
 test("la prossimità, C e un colpo non ingaggiano creature; A le ingaggia", () => {
   const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
   g.start(); g.frame(50); g.press("c");
   assert.equal(g.node("dialog").hidden, true);
   assert.deepEqual(g.saved().seen, []);
   g.press("z");
-  assert.equal(g.node("dialog-kicker").textContent, "INCONTRO · COMBATTIMENTO A TURNI");
+  assert.equal(g.node("dialog-kicker").textContent, "TURNO · TELEMETRIA ALLEATA");
+  assert.equal(g.node("battle-scene").dataset.player, "nyxie_0");
+  assert.deepEqual(g.node("pc-actions").children.filter(item => item.dataset.battleAction).map(item => item.dataset.battleAction),
+    ["attack", "weak", "capture", "flee"]);
+  assert.equal(g.node("notice").textContent, "La telemetria anticipa un'ombra. Il corpo, come sempre, non si è presentato.");
   const shot = game(fixture("planet", 1190, 1530, { heading: { x: 0, y: 1 } }));
   shot.start(); shot.press("z"); shot.frame(20);
   assert.equal(shot.node("dialog").hidden, true);
@@ -333,7 +361,7 @@ test("la prossimità, C e un colpo non ingaggiano creature; A le ingaggia", () =
 });
 
 test("START sospende la battaglia e riprende senza perdere HP o alterare la squadra", () => {
-  const team = ["ronzio"];
+  const team = ["nyxie_0", "ronzio"];
   const g = game(fixture("planet", 1190, 1660, { creatures: team, team, capsules: 1 }));
   g.start(); g.press("z"); battleAction(g, "attack");
   const battleText = g.node("dialog-text").textContent;
@@ -345,6 +373,18 @@ test("START sospende la battaglia e riprende senza perdere HP o alterare la squa
   assert.equal(g.node("dialog-text").textContent, battleText);
   battleAction(g, "weak"); battleAction(g, "capture");
   assert.ok(g.saved().creatures.includes("nakrion"));
+});
+
+test("il livello decide il primo turno e l'apertura mostra prima l'intro poi l'apparizione", () => {
+  const g = game(planetFixture("ruggine", "origine"));
+  g.start(); g.press("z");
+  assert.equal(g.node("opponent-level").textContent, "LV 03");
+  assert.equal(g.node("player-level").textContent, "LV 02");
+  assert.equal(g.node("battle-scene").dataset.turn, "player");
+  assert.match(g.node("dialog-text").textContent, /Varkhêl agisce per primo/);
+  assert.equal(g.node("notice").textContent, "Massa in avvicinamento. Pare una cattedrale che ha litigato con la gravità.");
+  g.frame(72);
+  assert.equal(g.node("notice").textContent, "Appare Varkhêl selvatico.");
 });
 
 test("i depositi forniscono tutte e quattro le categorie tecnologiche", () => {
@@ -470,7 +510,7 @@ test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", ()
   g.press("c");
   assert.equal(g.saved().capsules, 0);
   assert.deepEqual(g.saved().creatures, ["veli"]);
-  assert.deepEqual(g.saved().team, ["veli"]);
+  assert.deepEqual(g.saved().team, ["nyxie_0", "veli"]);
   assert.match(g.node("dialog-text").textContent, /entità gassosa/i);
   g.press("z");
   g.press("p");
@@ -481,7 +521,7 @@ test("la squadra è limitata a sei e le creature in più restano nell'hangar", (
   const roster = ["lume", "ronzio", "scoria", "cuspide", "veli", "marea", "ferrite", "troll"];
   const g = game(fixture("space", 800, 1000, { creatures: roster, team: roster.slice(0, 6) }));
   g.start(); g.press("p");
-  assert.match(g.node("dialog-text").textContent, /Hangar: 2 creature/);
+  assert.match(g.node("dialog-text").textContent, /Hangar: 3 creature/);
   clickPcAction(g, "section:team");
   clickPcAction(g, "team:lume");
   clickPcAction(g, "team:ferrite");
@@ -507,7 +547,7 @@ test("l'albero del PC applica prerequisiti e costi delle rimappature", () => {
   clickPcAction(g, "upgrade:causal");
   assert.deepEqual(g.saved().upgrades, ["vector", "phase", "causal"]);
   assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
-  assert.match(g.node("dialog-text").textContent, /portata cattura \+25/i);
+  assert.match(g.node("dialog-text").textContent, /portata cattura \+30/i);
 });
 
 test("nodi e cavi riflettono il salvataggio e il pannello si chiude senza uscire dal PC", () => {
@@ -571,36 +611,40 @@ test("il combattimento a turni richiede una creatura indebolita prima di consuma
   battleAction(g, "weak");
   assert.match(g.node("dialog-text").textContent, /non è esposta/i);
   battleAction(g, "attack");
-  assert.match(g.node("dialog-text").textContent, /Nàkrion: 56\/80 HP/);
+  assert.match(g.node("dialog-text").textContent, /Nàkrion: 70\/80 HP/);
   assert.match(g.node("dialog-text").textContent, /Ombra Differita/);
   battleAction(g, "weak");
   assert.match(g.node("dialog-text").textContent, /Nàkrion: 20\/80 HP/);
   battleAction(g, "capture");
   assert.equal(g.saved().capsules, 0);
   assert.deepEqual(g.saved().creatures, ["nakrion"]);
-  assert.deepEqual(g.saved().team, ["nakrion"]);
+  assert.deepEqual(g.saved().team, ["nyxie_0", "nakrion"]);
 });
 
 test("una creatura al KO non consuma capsule e può essere affrontata di nuovo", () => {
-  const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
+  const g = game(fixture("planet", 1190, 1660, { capsules: 1, creatures: ["ronzio"], team: ["ronzio"] }));
   g.start(); g.press("z");
-  for (let i = 0; i < 5; i++) battleAction(g, "attack");
+  battleAction(g, "switch:ronzio");
+  for (let i = 0; i < 8 && g.node("dialog-kicker").textContent !== "CREATURA KO"; i++) battleAction(g, "attack");
   assert.equal(g.node("dialog-kicker").textContent, "CREATURA KO");
   assert.equal(g.saved().capsules, 1);
-  assert.deepEqual(g.saved().creatures, []);
+  assert.deepEqual(g.saved().creatures, ["ronzio"]);
   g.press("z"); g.press("z");
-  assert.equal(g.node("dialog-kicker").textContent, "INCONTRO · COMBATTIMENTO A TURNI");
+  assert.equal(g.node("dialog-kicker").textContent, "TURNO · TELEMETRIA ALLEATA");
   assert.match(g.node("dialog-text").textContent, /Nàkrion: 80\/80 HP/);
 });
 
 test("Auréxis rinasce una sola volta e poi può essere catturata sotto soglia", () => {
-  const g = game(planetFixture("lunarga", "origine", { capsules: 1 }));
+  const g = game(planetFixture("lunarga", "origine", { capsules: 1, creatures: ["ronzio"], team: ["ronzio"] }));
   g.start(); g.press("z");
-  for (let i = 0; i < 4; i++) battleAction(g, "attack");
+  assert.match(g.node("dialog-text").textContent, /Auréxis agisce per primo/);
+  battleAction(g, "switch:ronzio");
+  for (let i = 0; i < 7 && !/rinasce una volta/i.test(g.node("dialog-text").textContent); i++) battleAction(g, "attack");
   assert.match(g.node("dialog-text").textContent, /rinasce una volta/i);
   assert.match(g.node("dialog-text").textContent, /Auréxis: 48\/120 HP/);
-  battleAction(g, "attack"); battleAction(g, "weak"); battleAction(g, "capture");
-  assert.deepEqual(g.saved().creatures, ["aurexis"]);
+  battleAction(g, "switch:nyxie_0"); battleAction(g, "switch:ronzio");
+  battleAction(g, "weak"); battleAction(g, "capture");
+  assert.deepEqual(g.saved().creatures, ["ronzio", "aurexis"]);
 });
 
 test("l'atlante rende consultabili anche le creature dei salvataggi precedenti", () => {
@@ -627,13 +671,14 @@ test("le creature attive combattono a turni, usano la propria mossa e possono sc
   const team = ["nakrion", "ronzio"];
   const g = game(planetFixture("mirida", "specchio", { creatures: team, team, capsules: 1 }));
   g.start(); g.press("z");
-  assert.match(g.node("dialog-text").textContent, /In campo: Nàkrion · 80\/80 HP/);
-  battleAction(g, "allymove");
+  assert.match(g.node("dialog-text").textContent, /In campo: Nyxie · 90\/90 HP/);
+  battleAction(g, "switch:nakrion");
+  battleAction(g, "attack");
   assert.match(g.node("dialog-text").textContent, /Ombra Differita/);
-  assert.match(g.node("dialog-text").textContent, /In campo: Nàkrion · 74\/80 HP/);
+  assert.match(g.node("dialog-text").textContent, /In campo: Nàkrion · 63\/80 HP/);
   battleAction(g, "switch:ronzio");
   assert.match(g.node("dialog-text").textContent, /In campo: Ronzio di fase/);
-  assert.deepEqual(g.saved().team, team);
+  assert.deepEqual(g.saved().team, ["nyxie_0", ...team]);
 });
 
 test("la minimappa rivela i riferimenti solo nei settori visitati e rimuove le creature catturate", () => {

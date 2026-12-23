@@ -102,6 +102,23 @@
   const secondaryMoves = ["Puntura Ionica", "Campana di Massa", "Scheggia Solare", "Bullone Cinetico", "Morso Parallattico", "Pressione Colloidale", "Coda di Brina", "Raggio Obliquo", "Stretta Dermica", "Marea di Massa", "Artiglio Fossile", "Scheggia Logica"];
   const roles = ["Disturbo", "Difensore", "Attaccante ricorrente", "Difensore", "Evasione", "Controllo", "Attaccante termico", "Supporto rapido", "Ostacolo biologico", "Controllo gravitazionale", "Manipolazione temporale", "Sabotatore"];
   atlasSpecies.forEach((creature, index) => { creature.secondary = secondaryMoves[index]; creature.role = roles[index]; });
+  const NYXIE_ID = "nyxie_0";
+  const nyxie = {
+    id: NYXIE_ID, name: "Nyxie", world: "companion", color: "#85f2df", hp: 90, threshold: null,
+    level: 2, speed: 12, role: "Compagno / Supporto tattico",
+    form: "Piccolo organismo bio-elettrico a filamenti scuri e micro-cristalli luminescenti; un'antenna scarica al variare della telemetria.",
+    lore: "La telemetria non riesce a stabilire se Nyxie segua la nave o se la nave stia orbitando il suo segnale.",
+    move: "Arco di scarto", secondary: "Ping di telemetria", weakness: "impulso di stasi",
+    bonus: { captureRange: 5 }, bonusText: "Portata cattura +5",
+    reaction: "Un compagno anomalo, ma almeno non fa domande sul mio piano pensionistico.",
+    art: "M36 17Q22 12 23 3q10 3 14 12Q42 3 52 4q-1 10-12 15l6 9q13-9 20 1-7 18-21 20l-5 12-6-10Q19 54 12 41q5-12 18-12z"
+  };
+  creatureSpecies.push(nyxie);
+  for (const creature of [...atlasSpecies, ...legacySpecies]) {
+    creature.level = Math.max(1, Math.ceil(creature.hp / 100));
+    creature.speed = 10;
+  }
+  atlasSpecies.find(creature => creature.id === "aurexis").speed = 13;
   const speciesArchive = [...atlasSpecies, ...legacySpecies];
   const activeCreatureIds = new Set([...atlasSpecies.map(creature => creature.id), "veli", "troll"]);
   const atlasRoster = speciesArchive.filter(creature => activeCreatureIds.has(creature.id));
@@ -167,6 +184,26 @@
     image.src = `assets/creatures/${spriteFiles.get(creature.id)}.png`;
     creatureImages.set(creature.id, image);
   }
+  function silhouetteSvg(creature) {
+    const face = creature.id === NYXIE_ID
+      ? '<path d="M29 36l4 4 4-4M42 36l4 4 4-4" fill="none" stroke="#d7fff4" stroke-width="3" stroke-linecap="round"/><path d="M35 46q5 4 10 0" fill="none" stroke="#d7fff4" stroke-width="2"/>'
+      : '<circle cx="29" cy="34" r="2.4" fill="#effff4"/><circle cx="43" cy="34" r="2.4" fill="#effff4"/>';
+    const details = creature.id === NYXIE_ID
+      ? '<path d="M36 18L36 8M52 22l9-8M20 24l-8-7" fill="none" stroke="#152932" stroke-width="4" stroke-linecap="round"/><path d="M36 7l4 4-4 4-4-4zM61 13l4 4-4 4-4-4zM12 16l4 4-4 4-4-4z" fill="#aafbea" stroke="#152932" stroke-width="2"/>'
+      : "";
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="${creature.art}" fill="${creature.color}" stroke="#142932" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>${details}${face}</svg>`;
+  }
+  const overworldImages = new Map();
+  if (typeof Image !== "undefined") for (const creature of [...atlasRoster, nyxie]) {
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(silhouetteSvg(creature))}`;
+    overworldImages.set(creature.id, image);
+  }
+  if (typeof Image !== "undefined") {
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(silhouetteSvg(nyxie))}`;
+    creatureImages.set(NYXIE_ID, image);
+  }
   const MAX_TEAM = 6;
 
   function defaultSave() {
@@ -174,7 +211,7 @@
       world: "space", player: { x: 800, y: 1000 }, heading: { x: 0, y: -1 },
       visited: { space: [], planet: [] }, destroyed: [], relics: [],
       materials: { polymer: 0, metal: 0, crystal: 0, isotope: 0 },
-      capsules: 0, creatures: [], team: [], seen: [], blackBox: defaultBlackBox(), upgrades: [],
+      capsules: 0, creatures: [], team: [NYXIE_ID], seen: [], blackBox: defaultBlackBox(), upgrades: [],
       introSeen: false, settings: { sfx: true, music: true, volume: 0.5 }
     }
   };
@@ -198,14 +235,17 @@
   rocks.push({ id: "space-first", world: "space", x: 800, y: 800, material: "metal", size: 27 });
   const held = new Set(), pointers = new Map(), keys = new Map(), activeKeys = new Set(), buttonPointers = [];
   let save = defaultSave(), storageAvailable = true, dirty = false, saveClock = 0;
+  let nyxiePosition = { x: save.player.x, y: save.player.y + 38 };
   let state = "title", dialogOpen = false, blockFire = false, W = 0, H = 0, scale = 1;
   let stickPointer = null, stickX = 0, stickY = 0, shot = 0, last = 0, elapsed = 0, noticeUntil = 0;
+  const noticeQueue = [];
   let bullets = [], particles = [], battle = null, pcSection = "board", selectedModule = null;
   let mapPath = { universe: null, system: null, sector: null, selected: null }, resetPending = false, minimapCompact = false;
   let introIndex = -1, battleView = false, lastBattleMessage = "", audioContext = null, audioFailed = false;
 
   const pcActions = document.getElementById("pc-actions");
   const battleScene = document.getElementById("battle-scene");
+  const dialogue = window.CosmoCreatureDialogue || {};
   const moduleBackdrop = document.getElementById("module-backdrop");
   const moduleContent = document.getElementById("module-content");
   document.getElementById("module-close").addEventListener("click", closeModule);
@@ -257,11 +297,13 @@
       }
       if (data.exploration) data.exploration.waypoint ??= null;
       data.upgrades ??= [];
+      const fixedTeam = [NYXIE_ID, ...data.team.filter(id => id !== NYXIE_ID).slice(0, MAX_TEAM - 1)];
+      if (JSON.stringify(data.team) !== JSON.stringify(fixedTeam)) { data.team = fixedTeam; dirty = true; }
       const validProgression = Number.isSafeInteger(data.capsules) && data.capsules >= 0 &&
         Array.isArray(data.creatures) && new Set(data.creatures).size === data.creatures.length &&
         data.creatures.every(id => creatureById.has(id)) &&
         Array.isArray(data.team) && data.team.length <= MAX_TEAM && new Set(data.team).size === data.team.length &&
-        data.team.every(id => data.creatures.includes(id)) &&
+        data.team[0] === NYXIE_ID && data.team.every(id => id === NYXIE_ID || data.creatures.includes(id)) &&
         Array.isArray(data.seen) && new Set(data.seen).size === data.seen.length &&
         data.seen.every(id => creatureById.has(id)) && data.creatures.every(id => data.seen.includes(id)) &&
         data.blackBox && data.blackBox.schema === 2 && Array.isArray(data.blackBox.repaired) &&
@@ -337,6 +379,7 @@
       !Number.isFinite(route.waypoint.y) || route.waypoint.y < 0 || route.waypoint.y > SIZE)) {
     route.waypoint = null; dirty = true;
   }
+  nyxiePosition = { x: save.player.x, y: save.player.y + 38 };
   function bindAreas() {
     save.visited.space = route.sectorAreas[route.sector] ||= [];
     if (route.sector.endsWith(":1")) route.spaceAreas[route.system] = save.visited.space;
@@ -490,7 +533,47 @@
     if (newCell) { areas.push(cell); dirty = true; refreshBlackBoxProgress(); }
     if (newCell || cell !== renderedMapCell) updateHud();
   }
-  function flash(text) { notice.textContent = text; notice.hidden = false; noticeUntil = elapsed + 3.5; }
+  function showNotice(text, duration = 3.5) {
+    notice.classList.remove("notice-compact");
+    notice.textContent = text; notice.hidden = false; noticeUntil = elapsed + duration;
+  }
+  function flash(text) { noticeQueue.length = 0; showNotice(text); }
+  function flashCompact(text) {
+    noticeQueue.length = 0; showNotice(text); notice.classList.add("notice-compact");
+  }
+  function queueFlash(text) {
+    if (!notice.hidden && elapsed < noticeUntil) noticeQueue.push(text);
+    else showNotice(text);
+  }
+  function nyxieReactionContext() {
+    if (save.world === "planet" && save.relics.includes(`relic-core:${journey.planet}`)) return "accogliente";
+    if (currentCreatures().some(creature => Math.hypot(creature.x - save.player.x, creature.y - save.player.y) < 180)) return "pauroso";
+    return save.world === "space" ? "dark" : "strano";
+  }
+  function interactWithNyxie(context = nyxieReactionContext()) {
+    const reactions = dialogue.contextualReactions || {};
+    const lines = reactions[context] || reactions.strano || reactions.default;
+    const line = Array.isArray(lines) ? lines[0] : lines;
+    flashCompact(typeof line === "string" ? line : "Nyxie inclina l'antenna. La telemetria, per una volta, non mente.");
+  }
+  function followNyxie(dt) {
+    const targetX = save.player.x - save.heading.x * 38;
+    const targetY = save.player.y - save.heading.y * 38;
+    const distance = Math.hypot(targetX - nyxiePosition.x, targetY - nyxiePosition.y);
+    if (distance > 320) { nyxiePosition = { x: targetX, y: targetY }; return; }
+    const smoothing = 1 - Math.exp(-dt * 5);
+    nyxiePosition.x += (targetX - nyxiePosition.x) * smoothing;
+    nyxiePosition.y += (targetY - nyxiePosition.y) * smoothing;
+  }
+  function tapNyxie(event) {
+    if (state !== "playing" || dialogOpen || !event.isPrimary && event.isPrimary !== undefined) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width * W + save.player.x - W / 2;
+    const y = (event.clientY - rect.top) / rect.height * H + save.player.y - H * .48;
+    if (Math.hypot(x - nyxiePosition.x, y - nyxiePosition.y) > 48) return;
+    event.preventDefault();
+    interactWithNyxie();
+  }
   function sound(frequency = 480) {
     if (!save.settings.sfx || !save.settings.volume || audioFailed) return;
     const Audio = window.AudioContext || window.webkitAudioContext;
@@ -511,6 +594,7 @@
   }
   function openDialog(kicker, title, text) {
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
+    notice.classList.remove("battle-toast");
     battleScene.hidden = true;
     if (!battle) battleView = false;
     dialog.classList.remove("battle-mode", "pc-mode", "map-mode"); closeModule();
@@ -525,10 +609,11 @@
   function closeDialog() {
     if (battle && !battleView) {
       closeModule(); battleView = true; dialog.classList.remove("pc-mode"); dialog.classList.add("battle-mode");
+      notice.classList.add("battle-toast");
       document.getElementById("dialog-close").hidden = true; pcActions.hidden = false;
       renderBattle(lastBattleMessage); return;
     }
-    pendingTransit = null; battleScene.hidden = true;
+    pendingTransit = null; battleScene.hidden = true; notice.classList.remove("battle-toast");
     battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode", "map-mode"); mapView.hidden = true; document.getElementById("dialog-text").hidden = false; closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true;
   }
   function nearby() {
@@ -570,7 +655,7 @@
       const creature = creatureById.get(id);
       return `${creature.name} (${creature.bonusText})`;
     });
-    const hangar = save.creatures.length - save.team.length;
+    const hangar = save.creatures.filter(id => !save.team.includes(id)).length;
     const bonus = activeBonuses();
     const bonusText = [
       bonus.speed && `velocità +${Math.round(bonus.speed * 100)}%`,
@@ -955,7 +1040,10 @@
     if (pcSection === "board") content.push(renderBoard());
     else {
       content.push(pcElement("p", "pc-team-heading", "SQUADRA ATTIVA / HANGAR"));
+      content.push(pcElement("p", "companion-profile", `${nyxie.role} · HP ${nyxie.hp} · cattura — · ${nyxie.move} / ${nyxie.secondary} · ${nyxie.weakness}`));
+      content.push(pcButton(`SLOT 1 · NYXIE · ${nyxie.bonusText}`, `team:${NYXIE_ID}`, true));
       for (const id of save.creatures) {
+        if (id === NYXIE_ID) continue;
         const active = save.team.includes(id);
         const creature = creatureById.get(id);
         content.push(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name}`, `team:${id}`, !!battle || (!active && save.team.length >= MAX_TEAM)));
@@ -1078,8 +1166,8 @@
       }
     } else if (action.startsWith("team:")) {
       const id = action.slice(5);
-      if (!battle && save.team.includes(id)) save.team = save.team.filter(member => member !== id);
-      else if (!battle && save.creatures.includes(id) && save.team.length < MAX_TEAM) save.team.push(id);
+      if (id !== NYXIE_ID && !battle && save.team.includes(id)) save.team = [NYXIE_ID, ...save.team.filter(member => member !== id && member !== NYXIE_ID)];
+      else if (id !== NYXIE_ID && !battle && save.creatures.includes(id) && save.team.length < MAX_TEAM) save.team.push(id);
     }
     sound(660); dirty = true; persist(); renderPc();
   }
@@ -1164,11 +1252,15 @@
     battleScene.className = `battle-scene ${battle.lastAction === "opponent" ? "opponent-turn" : "player-turn"}`;
     battleScene.dataset.opponent = creature.id;
     battleScene.dataset.player = fighter?.id || "ship";
+    battleScene.dataset.turn = battle.turnOwner;
+    document.getElementById("battle-turn").textContent = battle.turnOwner === "player" ? "TURNO · ALLEATO" : "TURNO · OSTILE";
     document.getElementById("opponent-name").textContent = creature.name;
+    document.getElementById("opponent-level").textContent = `LV ${String(creature.level).padStart(2, "0")}`;
     document.getElementById("opponent-hp-value").textContent = `${battle.hp}/${creature.maxHp}`;
     opponentHp.style.width = `${Math.max(0, battle.hp / creature.maxHp * 100)}%`;
     opponentHp.className = `hp-fill${battle.hp / creature.maxHp <= .2 ? " hp-critical" : battle.hp / creature.maxHp <= .5 ? " hp-warning" : ""}`;
     document.getElementById("player-name").textContent = fighter ? fighter.name : "NAVICELLA";
+    document.getElementById("player-level").textContent = fighter ? `LV ${String(fighter.level).padStart(2, "0")}` : "UNITÀ";
     const playerMaxHp = fighter ? fighter.hp : 100;
     const currentPlayerHp = fighter ? battle.teamHp[fighter.id] : battle.shipHp;
     document.getElementById("player-hp-value").textContent = `${currentPlayerHp}/${playerMaxHp}`;
@@ -1181,19 +1273,18 @@
     playerSprite.hidden = !fighter;
     document.getElementById("battle-capture").textContent = battle.hp <= threshold ? "ZONA CATTURA" : "";
     pcActions.className = "pc-actions";
-    document.getElementById("dialog-kicker").textContent = "INCONTRO · COMBATTIMENTO A TURNI";
+    document.getElementById("dialog-kicker").textContent = battle.turnOwner === "player" ? "TURNO · TELEMETRIA ALLEATA" : "TURNO · SEGNALE OSTILE";
     document.getElementById("dialog-title").textContent = creature.name;
     const allyStatus = fighter
       ? `In campo: ${fighter.name} · ${battle.teamHp[fighter.id]}/${fighter.hp || 80} HP`
       : `Nave: ${battle.shipHp}/100 HP`;
     document.getElementById("dialog-text").textContent = `${message}\n\n${creature.name}: ${battle.hp}/${creature.maxHp} HP\n${allyStatus}\nSoglia di cattura: 1–${threshold} HP · Capsule: ${save.capsules}\nDebolezza: ${creature.weakness || "impulso di stasi"}${battle.window ? " · FINESTRA APERTA" : " · attendi la mossa firma"}`;
     const actions = [];
-    actions.push(battleButton("ATTACCO · danno elevato", "attack"));
-    if (fighter) actions.push(battleButton(`${fighter.move || "Impulso biologico"} · mossa alleata`, "allymove"));
+    actions.push(battleButton("ATTACCO", "attack"));
     actions.push(
-      battleButton("IMPULSO · sfrutta la debolezza senza KO", "weak"),
-      battleButton("CAPSULA · cattura sotto soglia", "capture"),
-      battleButton("FUGGI", "flee"));
+      battleButton("IMPULSO", "weak"),
+      battleButton("CAPSULA", "capture"),
+      battleButton("FUGA", "flee"));
     for (const id of save.team) if (id !== battle.fighter && battle.teamHp[id] > 0) {
       actions.push(battleButton(`CAMBIA · ${creatureById.get(id).name} (${battle.teamHp[id]} HP)`, `switch:${id}`));
     }
@@ -1205,18 +1296,34 @@
     if (!save.seen.includes(creature.id)) { save.seen.push(creature.id); dirty = true; refreshBlackBoxProgress(); persist(); }
     resetJoystick(); resetDialogScroll(); bullets = []; blockFire = true; dialogOpen = true; battleView = true; dialog.hidden = false; pcActions.hidden = false; dialog.classList.add("battle-mode");
     document.getElementById("dialog-close").hidden = true;
+    notice.classList.add("battle-toast");
     const teamHp = Object.fromEntries(save.team.map(id => [id, creatureById.get(id).hp || 80]));
-    battle = { creature, hp: creature.maxHp, shipHp: 100, teamHp, fighter: save.team[0] || null, turn: 0, window: false, revived: false, guard: false, hinder: false, allyGuard: false, allyBoost: false, lastAction: "player" };
-    renderBattle(`${creature.lore}\n${battle.fighter ? "La tua squadra combatte a turni." : "La nave può combattere anche senza creature in squadra."}`);
+    const fighter = save.team[0] ? creatureById.get(save.team[0]) : null;
+    const opponentFirst = fighter && (creature.level > fighter.level ||
+      (creature.level === fighter.level && creature.speed > fighter.speed));
+    battle = {
+      creature, hp: creature.maxHp, shipHp: 100, teamHp, fighter: fighter?.id || null, turn: 0,
+      turnOwner: opponentFirst ? "opponent" : "player", window: false, revived: false, guard: false,
+      hinder: false, allyGuard: false, allyBoost: false, lastAction: "player"
+    };
+    const intro = dialogue.introLinesByCreatureId?.[creature.id] ||
+      dialogue.introLinesByRole?.[creature.role] || dialogue.defaultIntroLine ||
+      `La telemetria di ${creature.name} non coincide con nessun modello biologico.`;
+    flashCompact(intro);
+    queueFlash(`Appare ${creature.name} selvatico.`);
+    renderBattle(`Appare ${creature.name} selvatico.`);
+    if (opponentFirst) enemyTurn(`${creature.name} agisce per primo.`);
   }
   function enemyTurn(message) {
     if (!battle) return;
     const creature = battle.creature;
     battle.turn++;
     battle.window = battle.turn % 2 === 1;
+    battle.turnOwner = "player";
     const tough = ["varkhel", "nivorath", "grumoth", "thessyr"].includes(creature.id);
     let damage = battle.window ? (tough ? 18 : 12) : (tough ? 12 : 9);
     if (battle.allyGuard) { damage = Math.ceil(damage / 2); battle.allyGuard = false; }
+    if (battle.fighter === NYXIE_ID) damage = Math.ceil(damage * .65);
     if (battle.fighter) battle.teamHp[battle.fighter] = Math.max(0, battle.teamHp[battle.fighter] - damage);
     else battle.shipHp = Math.max(0, battle.shipHp - damage);
     let effect = "";
@@ -1235,7 +1342,7 @@
     } else { battle.lastAction = "opponent"; renderBattle(`${message}\n${action}`); }
   }
   function battleAction(action) {
-    if (!battle) return;
+    if (!battle || battle.turnOwner !== "player") return;
     sound(action === "capture" ? 740 : 560);
     const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
     if (action === "flee") { closeDialog(); flash("Ritirata completata. La creatura resta nel settore."); return; }
@@ -1256,21 +1363,20 @@
     if (action === "weak") {
       if (!battle.window) { renderBattle("La debolezza non è esposta: attendi la prossima mossa firma."); return; }
       battle.hp = Math.min(battle.hp, threshold); battle.guard = false; battle.hinder = false;
-      enemyTurn(`${creature.weakness || "Impulso di stasi"}: bersaglio stabilizzato senza KO.`); return;
+      const signature = battle.fighter ? creatureById.get(battle.fighter).secondary : "Impulso di stasi";
+      enemyTurn(`${signature}: ${creature.weakness || "impulso di stasi"} · bersaglio stabilizzato senza KO.`); return;
     }
-    if (action !== "attack" && action !== "allymove") return;
-    if (action === "allymove" && !battle.fighter) return;
+    if (action !== "attack") return;
     const fighter = battle.fighter ? creatureById.get(battle.fighter) : null;
     const guarded = battle.guard || battle.hinder;
-    let damage = Math.ceil(creature.maxHp * (action === "allymove" ? .15 : battle.allyBoost ? .4 : .3) * (guarded ? .5 : 1));
+    const ratio = fighter?.id === NYXIE_ID ? .12 : battle.allyBoost ? .4 : .3;
+    let damage = Math.ceil(creature.maxHp * ratio * (guarded ? .5 : 1));
     battle.allyBoost = false;
     let allyEffect = "";
-    if (action === "allymove") {
-      if (["varkhel", "dromm", "nakrion", "grumoth", "zalmyr"].includes(fighter.id)) {
-        battle.allyGuard = true; allyEffect = " Il prossimo colpo nemico è dimezzato.";
-      } else {
-        battle.allyBoost = true; allyEffect = " Il prossimo attacco alleato è potenziato.";
-      }
+    if (fighter && ["varkhel", "dromm", "nakrion", "grumoth", "zalmyr"].includes(fighter.id)) {
+      battle.allyGuard = true; allyEffect = " Il prossimo colpo nemico è dimezzato.";
+    } else if (fighter && fighter.id !== NYXIE_ID) {
+      battle.allyBoost = true; allyEffect = " Il prossimo attacco alleato è potenziato.";
     }
     battle.guard = false; battle.hinder = false;
     battle.hp = Math.max(0, battle.hp - damage);
@@ -1283,7 +1389,7 @@
       openDialog("CREATURA KO", creature.name, "La creatura è fuori combattimento e non può essere catturata. Tornerà disponibile per un nuovo incontro.");
       return;
     }
-    enemyTurn(`${action === "allymove" ? fighter.move || "Impulso biologico" : "Attacco"}: ${damage} danni.${allyEffect} Un colpo troppo forte può causare KO.`);
+    enemyTurn(`${fighter ? fighter.move : "Attacco"}: ${damage} danni.${allyEffect} Un colpo troppo forte può causare KO.`);
   }
   function openInventory() {
     const active = save.team.map(id => creatureById.get(id).name);
@@ -1517,7 +1623,10 @@
   }
   function update(dt) {
     elapsed += dt;
-    if (!notice.hidden && elapsed > noticeUntil) notice.hidden = true;
+    if (!notice.hidden && elapsed > noticeUntil) {
+      if (noticeQueue.length) showNotice(noticeQueue.shift(), 2.4);
+      else notice.hidden = true;
+    }
     if (state !== "playing" || dialogOpen) return;
     shot -= dt; saveClock += dt;
     const keyboardX = Number(held.has("right")) - Number(held.has("left")), keyboardY = Number(held.has("down")) - Number(held.has("up"));
@@ -1531,6 +1640,7 @@
       const marker = document.getElementById("map-player");
       if (marker) { marker.style.left = `${(save.player.x % CELL) / CELL * 100}%`; marker.style.top = `${(save.player.y % CELL) / CELL * 100}%`; }
     }
+    followNyxie(dt);
     if (route.waypoint && save.world === "space" && route.sector === route.waypoint.sector &&
         Math.hypot(save.player.x - route.waypoint.x, save.player.y - route.waypoint.y) <= 90) {
       const reached = route.waypoint.label;
@@ -1604,15 +1714,20 @@
   }
   function drawCreature(creature) {
     ctx.save(); ctx.translate(creature.x, creature.y);
-    ctx.shadowColor = creature.color; ctx.shadowBlur = 14;
-    const image = creatureImages.get(creature.id);
-    if (image && image.complete && image.naturalWidth) ctx.drawImage(image, -30, -30, 60, 60);
+    ctx.shadowBlur = 0;
+    const image = overworldImages.get(creature.id);
+    if (image && image.complete && image.naturalWidth) ctx.drawImage(image, -32, -32, 64, 64);
     else {
-      circle(0, 0, 22, creature.color);
-      circle(-12, -9, 8, creature.color); circle(12, -9, 8, creature.color);
-      ctx.shadowBlur = 0; circle(-7, -3, 3, "#17313b"); circle(7, -3, 3, "#17313b");
+      if (creature.id === NYXIE_ID) {
+        shape([[-17,-7],[-10,-18],[0,-12],[10,-18],[18,-6],[13,13],[0,20],[-13,13]], creature.color, "#142932", 4);
+        shape([[-2,-10],[0,-23],[5,-29],[8,-25],[4,-19]], "#27313b", "#142932", 3);
+        circle(-6, 0, 2, "#f1fff5"); circle(6, 0, 2, "#f1fff5");
+      } else {
+        shape([[-19,7],[-17,-12],[-7,-20],[0,-11],[8,-19],[19,-8],[16,8],[6,19],[-10,17]], creature.color, "#142932", 4);
+        circle(-6, -2, 2, "#f1fff5"); circle(6, -2, 2, "#f1fff5");
+      }
     }
-    ctx.restore(); label(save.seen.includes(creature.id) ? creature.name.toUpperCase() : "???", creature.x, creature.y - 43, creature.color);
+    ctx.restore(); label(creature.id === NYXIE_ID ? "NYXIE" : save.seen.includes(creature.id) ? creature.name.toUpperCase() : "???", creature.x, creature.y - 43, creature.color);
   }
   function drawWorld() {
     const cameraX = save.player.x - W / 2, cameraY = save.player.y - H * .48;
@@ -1702,12 +1817,18 @@
     const angle = Math.atan2(save.heading.y, save.heading.x) + Math.PI / 2;
     if (save.world === "space") ship(save.player.x, save.player.y, angle);
     else explorer(save.player.x, save.player.y, angle);
+    if (state === "playing") {
+      ctx.save(); ctx.globalAlpha = .35; ctx.strokeStyle = "#72f6dc"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(save.player.x, save.player.y); ctx.lineTo(nyxiePosition.x, nyxiePosition.y); ctx.stroke(); ctx.restore();
+      drawCreature({ ...nyxie, x: nyxiePosition.x, y: nyxiePosition.y });
+    }
     ctx.restore();
   }
   function frame(timestamp) {
     const dt = last ? Math.min((timestamp - last) / 1000, .05) : 0;
     last = timestamp; update(dt); drawWorld(); requestAnimationFrame(frame);
   }
+  canvas.addEventListener("pointerdown", tapNyxie);
   canvas.addEventListener("animationend", () => canvas.classList.remove("sector-transition"));
   updateHud(); requestAnimationFrame(frame);
 })();
