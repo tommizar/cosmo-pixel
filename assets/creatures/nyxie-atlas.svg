@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Nyxie, organismo bio-elettrico</title>
+  <desc id="desc">Filamenti scuri, micro-cristalli turchesi e un'antenna bioelettrica.</desc>
+  <defs>
+    <radialGradient id="body" cx="38%" cy="28%" r="76%">
+      <stop offset="0" stop-color="#536c70"/><stop offset=".34" stop-color="#202f37"/>
+      <stop offset=".78" stop-color="#0b141e"/><stop offset="1" stop-color="#05090f"/>
+    </radialGradient>
+    <linearGradient id="strand" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#172a31"/><stop offset=".48" stop-color="#080d15"/>
+      <stop offset=".72" stop-color="#42605e"/><stop offset="1" stop-color="#111820"/>
+    </linearGradient>
+    <linearGradient id="crystal" x1=".15" y1="0" x2=".8" y2="1">
+      <stop stop-color="#e1fff0"/><stop offset=".22" stop-color="#9bf6e3"/>
+      <stop offset=".58" stop-color="#42b9c5"/><stop offset="1" stop-color="#173c60"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#a8fff0" stop-opacity=".9"/><stop offset="1" stop-color="#43d6df" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-.4" y="-.4" width="1.8" height="1.8"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="23" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="mono"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 .14"/></feComponentTransfer>
+      <feBlend in="SourceGraphic" mode="soft-light"/>
+    </filter>
+  </defs>
+  <ellipse cx="264" cy="298" rx="151" ry="142" fill="#39d8d8" opacity=".16" filter="url(#soft)"/>
+  <g fill="none" stroke="url(#strand)" stroke-linecap="round">
+    <path d="M259 300C190 233 163 159 181 92c9-34 34-51 60-47 34 6 40 44 14 67-28 25-66 16-86-8" stroke-width="24"/>
+    <path d="M287 289c65-72 92-141 72-204-11-34-38-48-63-41-33 10-36 48-8 69 29 22 67 10 84-16" stroke-width="21"/>
+    <path d="M219 327c-73-39-135-42-184-7-28 20-31 50-12 69 24 24 60 8 61-23 1-28-27-48-55-39" stroke-width="19"/>
+    <path d="M304 329c72-41 133-47 185-14 30 19 34 49 15 69-22 24-59 10-62-21-3-29 24-50 52-42" stroke-width="20"/>
+    <path d="M233 359c-42 57-54 101-34 132 15 24 42 23 54 1 11-21-3-42-25-38" stroke-width="18"/>
+    <path d="M291 360c43 56 58 99 39 131-14 24-41 25-54 3-12-20 1-42 23-39" stroke-width="17"/>
+    <path d="M258 263c-24-54-18-101 18-134 20-18 25-41 16-64" stroke-width="13"/>
+    <path d="M269 282c42-45 54-89 38-131M222 304c-39-33-76-39-113-20M305 306c38-35 77-41 115-22" stroke-width="9"/>
+  </g>
+  <path d="M191 287c-8-64 25-116 76-128 55-12 104 25 110 86 8 66-26 129-81 144-55 14-99-34-105-102z" fill="url(#body)" stroke="#66827f" stroke-opacity=".48" stroke-width="5" filter="url(#grain)"/>
+  <path d="M212 279c14-38 40-57 69-57m25 1c23 13 39 35 46 63" fill="none" stroke="#8ba9a1" stroke-opacity=".35" stroke-width="7" stroke-linecap="round"/>
+  <path d="M235 309c15-12 27-12 39 0m18 0c14-12 27-12 39 0" fill="none" stroke="#91eee1" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="254" cy="308" rx="8" ry="11" fill="#dcfff1"/><ellipse cx="315" cy="308" rx="8" ry="11" fill="#dcfff1"/>
+  <path d="M279 327q7 8 14 0" fill="none" stroke="#85c9c4" stroke-width="4" stroke-linecap="round"/>
+  <g fill="url(#glow)" opacity=".8">
+    <circle cx="181" cy="93" r="52"/><circle cx="361" cy="85" r="49"/><circle cx="76" cy="386" r="42"/>
+    <circle cx="432" cy="390" r="43"/><circle cx="250" cy="457" r="39"/><circle cx="330" cy="470" r="34"/>
+  </g>
+  <g fill="url(#crystal)" stroke="#d0fff1" stroke-opacity=".7" stroke-width="2">
+    <path d="m166 116 19-40 20 38-19 25z"/><path d="m348 106 18-39 24 35-18 29z"/>
+    <path d="m53 386 22-35 20 39-22 24z"/><path d="m415 395 22-40 23 37-22 26z"/>
+    <path d="m237 455 16-34 21 34-18 26z"/><path d="m321 465 15-30 20 31-17 24z"/>
+    <path d="m208 238 12-22 14 22-12 16z"/><path d="m352 250 11-23 15 21-12 18z"/>
+  </g>
+  <g fill="none" stroke="#95fff0" stroke-linecap="round"><path d="M270 201c-5-25 8-44 27-55 14-8 19-20 17-34" stroke-width="7"/><path d="M299 109c-8-16-2-29 11-36" stroke-width="5"/></g>
+  <path d="M310 65c-7-13 3-28 16-27 12 1 16 15 7 24-7 7-16 7-23 3z" fill="#c6fff0"/>
+  <path d="M327 36c9-15 24-18 34-8-2 16-16 25-34 19" fill="#5edfe1"/>
+  <circle cx="327" cy="54" r="26" fill="url(#glow)" opacity=".85"/>
+</svg>

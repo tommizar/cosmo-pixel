@@ -181,7 +181,7 @@ test("reliquie uniche e inventario sopravvivono al riavvio", () => {
   assert.deepEqual(g.saved().relics, ["relic-troll"]);
   const restored = game(null, g.shared);
   restored.start(); restored.press("Shift");
-  assert.match(restored.node("dialog-text").textContent, /Biopolimero Trollide/);
+  assert.ok(restored.node("pc-actions").children.some(item => item.innerHTML.includes("Biopolimero Trollide")));
   restored.press("Shift"); restored.press("z");
   assert.equal(restored.node("dialog").hidden, true);
   assert.deepEqual(restored.saved().relics, ["relic-troll"]);
@@ -569,6 +569,68 @@ test("la musica passa alla traccia battle e torna all'esplorazione dopo la fuga"
   assert.equal(tracks.at(-1), "battle");
   battleAction(g, "flee");
   assert.equal(tracks.at(-1), "main");
+});
+
+test("Nyxie usa l'artwork materico in Atlante e lotta, senza sostituire la sagoma overworld", () => {
+  const atlas = game(fixture("space", 800, 1000));
+  atlas.start(); atlas.press("l");
+  const companion = atlas.node("pc-actions").children.find(item => item.dataset.pcAction === "atlas:nyxie_0");
+  assert.match(companion.innerHTML, /nyxie-atlas\.svg/);
+  clickPcAction(atlas, "atlas:nyxie_0");
+  assert.match(atlas.node("pc-actions").children.find(item => item.className === "atlas-portrait").innerHTML, /nyxie-atlas\.svg/);
+
+  const battle = game(fixture("planet", 1190, 1660));
+  battle.start(); battle.press("z");
+  assert.match(battle.node("player-sprite").src, /nyxie-atlas\.svg/);
+});
+
+test("il cartello mostra una mini-illustrazione contestuale senza aprire altri menu", () => {
+  const g = game(fixture("planet", 420, 480));
+  g.start(); g.press("z");
+  assert.equal(g.node("dialog-artwork").hidden, false);
+  assert.match(g.node("dialog-artwork").children[0].src, /^data:image\/svg\+xml,/);
+  assert.equal((g.node("pc-actions").children || []).length, 0);
+  assert.ok(!g.node("dialog").className.includes("pc-mode"));
+});
+
+test("la Stiva è una lista compatta con scheda dettagliata e B torna alla lista", () => {
+  const g = game(fixture("space", 800, 1000, {
+    materials: { polymer: 3, metal: 0, crystal: 0, isotope: 0 }, capsules: 2
+  }));
+  g.start(); g.press("Enter"); clickPcAction(g, "hub:inventory");
+  const row = g.node("pc-actions").children.find(item => item.innerHTML.includes("Idrogel di sintesi"));
+  assert.ok(row);
+  assert.match(row.innerHTML, /<img[^>]*><span>Idrogel di sintesi<\/span><b>×3<\/b>/);
+  assert.doesNotMatch(row.innerHTML, /rarità|serve|comune/i);
+  row.click();
+  assert.match(g.node("dialog-text").textContent, /QUANTITÀ · 3/);
+  assert.match(g.node("dialog-text").textContent, /fluido polimerico/i);
+  assert.match(g.node("dialog-artwork").children[0].src, /^data:image\/svg\+xml,/);
+  g.press("x");
+  assert.equal(g.node("dialog-title").textContent, "Inventario");
+  assert.ok(g.node("pc-actions").children.length > 0);
+  g.press("x");
+  assert.equal(g.node("dialog").hidden, true);
+});
+
+test("le reliquie hanno artwork univoco e il Core Bus espone l'archivio illustrato", () => {
+  const g = game(fixture("planet", 1430, 1375, { relics: ["relic-disc"] }));
+  g.start(); g.press("z");
+  assert.equal(g.node("dialog-artwork").hidden, false);
+  assert.match(g.node("dialog-artwork").children[0].src, /^data:image\/svg\+xml,/);
+  const discoveryArt = g.node("dialog-artwork").children[0].src;
+  g.press("z"); g.press("Enter"); clickPcAction(g, "hub:relics");
+  const record = g.node("pc-actions").children.find(item => item.dataset.pcAction === "archive:item:relic-troll");
+  assert.ok(record);
+  const artworkSources = g.node("pc-actions").children.map(item => item.innerHTML.match(/src="([^"]+)"/)?.[1]).filter(Boolean);
+  assert.equal(new Set(artworkSources).size, 2);
+  record.click();
+  assert.equal(g.node("dialog-artwork").hidden, false);
+  assert.notEqual(g.node("dialog-artwork").children[0].src, "");
+  assert.equal(g.node("dialog-artwork").children[0].src, discoveryArt);
+  assert.match(g.node("dialog-text").textContent, /QUANTITÀ · 1/);
+  g.press("x");
+  assert.equal(g.node("dialog-title").textContent, "Reperti recuperati");
 });
 
 test("quattro mosse, menu B e turni separati bloccano input fino alla risposta", () => {

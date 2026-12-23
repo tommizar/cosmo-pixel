@@ -6,6 +6,7 @@
   const joystick = document.getElementById("joystick");
   const overlay = document.getElementById("overlay");
   const dialog = document.getElementById("dialog");
+  const dialogArtwork = document.getElementById("dialog-artwork");
   const notice = document.getElementById("notice");
   const interaction = document.getElementById("interaction");
   const minimap = document.getElementById("minimap");
@@ -181,6 +182,64 @@
     text: `Il deposito ${planet.environment} conserva una memoria del backup entropico, compressa prima del collasso.\n\nLa verità è sepolta nella merda cosmica. Almeno questa entra in stiva.`
   }));
   const allRelics = [...relics, ...planetRelics];
+  const relicShapes = [
+    `<path d="M64 13 83 39 76 81 53 108 31 77 25 39 43 14 53 32z"/><path d="m43 52 21 9 12-22M53 61l-1 47M31 77l21-16 24 20"/>`,
+    `<ellipse cx="54" cy="61" rx="35" ry="25"/><ellipse cx="54" cy="61" rx="17" ry="12"/><path d="m28 42 17-22 24 7 19 24-11 34-28 15-26-19z"/>`,
+    `<path d="M53 13c24 20 38 38 31 59-5 17-22 30-31 38-9-8-26-21-31-38-7-21 7-39 31-59z"/><path d="M53 25v66M36 49l17 12 18-15"/>`,
+    `<path d="m53 13 37 25-8 43-29 28-29-28-8-43z"/><path d="m53 13 1 96M16 38l38 20 36-20M24 81l30-23 28 23"/>`
+  ];
+  const relicArtCache = new Map();
+  const relicCanvasCache = new Map();
+  function relicArtworkSource(id) {
+    if (relicArtCache.has(id)) return relicArtCache.get(id);
+    let hash = 0;
+    for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    const hue = 150 + hash % 100, shape = relicShapes[hash % relicShapes.length];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 122"><defs><radialGradient id="g"><stop stop-color="#${(0x80969f ^ hash & 0x3f3f3f).toString(16).padStart(6,"0")}"/><stop offset="1" stop-color="#07131c"/></radialGradient><linearGradient id="m" x2="1" y2="1"><stop stop-color="#effff3"/><stop offset=".24" stop-color="hsl(${hue} 72% 68%)"/><stop offset=".72" stop-color="hsl(${hue} 52% 32%)"/><stop offset="1" stop-color="#111820"/></linearGradient><filter id="f"><feTurbulence baseFrequency=".7" numOctaves="2" seed="${hash % 99}" result="n"/><feBlend in="SourceGraphic" in2="n" mode="soft-light"/></filter></defs><ellipse cx="54" cy="111" rx="36" ry="7" fill="#02070c" opacity=".8"/><path d="M12 52 32 19 73 12 96 41 92 91 61 113 20 97z" fill="url(#g)" stroke="#${hue.toString(16)}c8b0" stroke-width="2"/><g transform="translate(0 1)" fill="url(#m)" stroke="#e6fff2" stroke-opacity=".55" stroke-width="2" stroke-linejoin="round" filter="url(#f)">${shape}</g><path d="m30 30 18-10m23 2 14 16m-58 45 12 17m40-4 12-17" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/></svg>`;
+    const src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    relicArtCache.set(id, src);
+    return src;
+  }
+  function relicArtwork(id, className = "relic-art") {
+    const relic = allRelics.find(item => item.id === id);
+    return `<img class="${className}" src="${relicArtworkSource(id)}" alt="${relic?.title || "Reliquia"}" loading="eager">`;
+  }
+  function drawRelic(relic, size = 42) {
+    let image = relicCanvasCache.get(relic.id);
+    if (!image) {
+      image = document.createElement("img");
+      image.src = relicArtworkSource(relic.id);
+      relicCanvasCache.set(relic.id, image);
+    }
+    if (image.complete && image.naturalWidth) {
+      ctx.save(); ctx.shadowColor = "#8fffea"; ctx.shadowBlur = 12;
+      ctx.drawImage(image, relic.x - size / 2, relic.y - size / 2, size, size); ctx.restore();
+    } else {
+      ctx.save(); ctx.translate(relic.x, relic.y); ctx.rotate(elapsed * .15);
+      shape([[0,-size/2],[size*.34,-size*.16],[size*.42,size*.24],[0,size/2],[-size*.4,size*.2],[-size*.3,-size*.2]], "#65cebd", "#d9fff0", 2);
+      ctx.restore();
+    }
+  }
+  function materialArtwork(color, className = "inventory-art") {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><radialGradient id="g"><stop stop-color="${color}"/><stop offset="1" stop-color="#11232b"/></radialGradient></defs><path d="m12 35 14-22 30-4 28 16 1 37-21 25-38-7L8 60z" fill="url(#g)" stroke="#e9fff0" stroke-opacity=".7" stroke-width="3"/><path d="m28 34 21-14 19 13-7 25-22 9-14-13z" fill="none" stroke="#ffffffa8" stroke-width="3"/><path d="m22 69 17-19 19 8 19-17" fill="none" stroke="#ffffff70" stroke-width="2"/></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+  function contextArtworkSource(kind, id) {
+    let hash = 0;
+    for (const char of id) hash = (hash * 33 + char.charCodeAt(0)) >>> 0;
+    const hue = 165 + hash % 105;
+    const object = kind === "planet"
+      ? `<circle cx="82" cy="68" r="43" fill="url(#surface)" stroke="#d4fff0" stroke-opacity=".65" stroke-width="3"/><path d="M47 58q24-18 60-8m-74 26q33-13 91-2M70 31q-15 18-7 36m47-13q-19 9-16 38" fill="none" stroke="#dffff2" stroke-opacity=".45" stroke-width="5"/><path d="M111 45q24 10 16 31-4 12-18 16" fill="none" stroke="#efffc4" stroke-width="3"/>`
+      : kind === "body"
+        ? `<path d="m83 22 17 10 24-2 12 20-10 14 8 21-25 16-20-8-17 11-27-16-5-27 12-17 3-17z" fill="url(#surface)" stroke="#d4fff0" stroke-opacity=".7" stroke-width="3"/><path d="m71 45 13 9-8 12 17 6m14-31-9 13 13 12-6 15M58 84l14-4" fill="none" stroke="#efffc4" stroke-opacity=".5" stroke-width="4"/>`
+        : `<path d="M22 99 39 55h17l13-28h18l13 22h16l24 50z" fill="url(#surface)" stroke="#d4fff0" stroke-opacity=".7" stroke-width="3"/><path d="M26 99h107M47 61l16 16 17-28 15 28 13-16M73 27v-12m27 34V30" fill="none" stroke="#efffc4" stroke-opacity=".55" stroke-width="4"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#183d48"/><stop offset="1" stop-color="#081722"/></linearGradient><radialGradient id="surface"><stop stop-color="hsl(${hue} 52% 55%)"/><stop offset="1" stop-color="#152a32"/></radialGradient></defs><rect width="160" height="128" rx="8" fill="url(#bg)"/><path d="M0 102h160M18 20h17m100 15h13M24 111l12-5m93-80 9-5" stroke="#a2eddc" stroke-opacity=".25" stroke-width="2"/>${object}<path d="M8 8h16M8 8v12m144-12h-16m16 0v12M8 120h16m-16 0v-12m144 12h-16m16 0v-12" fill="none" stroke="hsl(${hue} 72% 73%)" stroke-width="2"/></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+  const planetArtworkSource = id => contextArtworkSource("planet", id);
+  const bodyArtworkSource = id => contextArtworkSource("body", id);
+  const sectorArtworkSource = id => contextArtworkSource("sector", id);
+  const nyxieAtlasSource = "assets/creatures/nyxie-atlas.svg";
   const extraction = {
     roccioso: ["Galleria aperta: A per scavare il pozzo.", "Pozzo profondo: A per raggiungere il nucleo."],
     oceanico: ["Fondale localizzato: A per scendere.", "Fondale raggiunto: A per estrarre il deposito."],
@@ -656,6 +715,7 @@
   }
   function openDialog(kicker, title, text) {
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
+    dialogArtwork.hidden = true; dialogArtwork.replaceChildren();
     notice.classList.remove("battle-toast");
     battleScene.hidden = true;
     if (!battle) battleView = false;
@@ -667,6 +727,11 @@
     document.getElementById("dialog-title").textContent = title;
     document.getElementById("dialog-text").textContent = text;
     dialog.hidden = false;
+  }
+  function showDialogArtwork(src, alt, className = "context-art") {
+    const image = document.createElement("img");
+    image.className = className; image.src = src; image.alt = alt;
+    dialogArtwork.replaceChildren(image); dialogArtwork.hidden = false;
   }
   function closeDialog() {
     if (battle && !battleView) {
@@ -769,6 +834,8 @@
       pcButton("◈  ATLANTE", "atlas"),
       pcButton("⌁  MAPPA GENERALE", "hub:map"),
       pcButton("▤  DIARIO DI BORDO", "hub:journal"),
+      pcButton("▣  STIVA / INVENTARIO", "hub:inventory"),
+      pcButton("◈  CORE BUS · REPERTI", "hub:relics"),
       pcButton("⬡  SQUADRA / HANGAR", "hub:team"),
       pcButton("⚙  IMPOSTAZIONI", "hub:settings"),
       pcButton("▣  INVENTARIO", "hub:inventory"),
@@ -1378,7 +1445,12 @@
     if (action === "hub:journal") { openJournal(); return; }
     if (action === "hub:map") { openMap(); return; }
     if (action === "hub:settings") { openSettings(); return; }
-    if (action === "hub:inventory") { openInventory(); return; }
+    if (action === "hub:inventory") { openInventoryPokedex(); return; }
+    if (action === "hub:relics") { openRelicArchive(); return; }
+    if (action === "inventory:list") { renderInventoryPokedex(); return; }
+    if (action.startsWith("inventory:item:")) { showInventoryDetail(decodeURIComponent(action.slice("inventory:item:".length))); return; }
+    if (action === "archive:list") { renderRelicArchive(); return; }
+    if (action.startsWith("archive:item:")) { showRelicArchiveItem(decodeURIComponent(action.slice("archive:item:".length))); return; }
     if (action === "settings:reset:begin") { resetPending = true; openSettings(); return; }
     if (action === "settings:reset:cancel") { resetPending = false; openSettings(); return; }
     if (action === "settings:reset:confirm") {
@@ -1524,6 +1596,9 @@
   }
   function creatureArt(creature, seen) {
     const image = creatureImages.get(creature.id);
+    if (creature.id === NYXIE_ID) {
+      return `<img class="creature-art" src="${nyxieAtlasSource}" alt="${creature.name}" loading="eager">`;
+    }
     if (image && (activeCreatureIds.has(creature.id) || creature.id === NYXIE_ID) && seen) {
       return `<img class="creature-art" src="${image.src}" alt="${seen ? creature.name : "Creatura sconosciuta"}" loading="eager">`;
     }
@@ -1642,9 +1717,9 @@
     document.getElementById("player-hp-value").textContent = `${currentPlayerHp}/${playerMaxHp}`;
     playerHp.style.width = `${Math.max(0, currentPlayerHp / playerMaxHp * 100)}%`;
     playerHp.className = `hp-fill${currentPlayerHp / playerMaxHp <= .2 ? " hp-critical" : currentPlayerHp / playerMaxHp <= .5 ? " hp-warning" : ""}`;
-    opponentSprite.src = opponentImage ? opponentImage.src : "";
+    opponentSprite.src = creature.id === NYXIE_ID ? nyxieAtlasSource : opponentImage ? opponentImage.src : "";
     opponentSprite.alt = creature.name;
-    playerSprite.src = playerImage ? playerImage.src : "";
+    playerSprite.src = fighter?.id === NYXIE_ID ? nyxieAtlasSource : playerImage ? playerImage.src : "";
     playerSprite.alt = fighter ? fighter.name : "";
     playerSprite.hidden = !fighter;
     document.getElementById("battle-capture").textContent = battle.hp <= threshold ? "ZONA CATTURA" : "";
@@ -1847,6 +1922,89 @@
     const repaired = save.blackBox.repaired.length;
     openDialog("STIVA", "Inventario", `${resourceLines()}\n\nCapsule di cattura: ${save.capsules}\nSquadra attiva (${active.length}/${MAX_TEAM}): ${active.join(", ") || "vuota"}\nHangar: ${hangar.join(", ") || "vuoto"}\n\nScatola Nera: ${repaired}/${blackBoxModules.length} moduli ripristinati\nPotenziamenti installati: ${save.upgrades.length}/${shipUpgrades.length}\nReliquie: ${save.relics.length ? allRelics.filter(item => save.relics.includes(item.id)).map(item => item.title).join(", ") : "nessuna"}\n\nQuattro categorie di risorse, sei posti in squadra e ancora nessun dannato cassetto per la roba.`);
   }
+  function inventoryEntries() {
+    const entries = Object.entries(materialTypes).map(([id, material]) => ({
+      id: `material:${id}`, name: material.name, quantity: save.materials[id], description: `${material.lore}. Categoria: ${material.category.toLowerCase()}. Rarità: ${material.rarity}.`,
+      artwork: materialArtwork(material.color)
+    }));
+    entries.push({
+      id: "capsules", name: "Capsule", quantity: save.capsules,
+      description: "Contenitori di stasi per la cattura di fauna indebolita.", artwork: materialArtwork("#a4e7d2")
+    });
+    for (const id of save.relics) {
+      const relic = allRelics.find(item => item.id === id);
+      if (relic) entries.push({ id: `relic:${id}`, name: relic.title, quantity: 1, description: relic.text, artwork: relicArtworkSource(id) });
+    }
+    return entries;
+  }
+  function openInventoryPokedex() {
+    openDialog("STIVA · ARCHIVIO", "Stiva", "");
+    dialog.classList.add("pc-mode");
+    pcSection = "inventory"; renderInventoryPokedex();
+  }
+  function renderInventoryPokedex() {
+    pcSection = "inventory"; dialog.classList.add("pc-mode");
+    document.getElementById("dialog-kicker").textContent = "STIVA · REGISTRO OGGETTI";
+    document.getElementById("dialog-title").textContent = "Inventario";
+    document.getElementById("dialog-text").hidden = true; dialogArtwork.hidden = true;
+    pcActions.hidden = false; pcActions.className = "pc-actions inventory-list";
+    const entries = inventoryEntries();
+    const buttons = entries.map((item, index) => {
+      const button = pcButton("", `inventory:item:${encodeURIComponent(item.id)}`);
+      button.className = `inventory-row${index === workstationIndex ? " is-focused" : ""}`;
+      button.innerHTML = `<img src="${item.artwork}" alt="" loading="eager"><span>${item.name}</span><b>×${item.quantity}</b>`;
+      button.setAttribute("aria-label", `${item.name}, quantità ${item.quantity}`);
+      return button;
+    });
+    pcActions.replaceChildren(...buttons);
+    workstationButtons = buttons; workstationIndex = Math.min(workstationIndex, Math.max(0, buttons.length - 1));
+  }
+  function showInventoryDetail(id) {
+    const item = inventoryEntries().find(entry => entry.id === id);
+    if (!item) return;
+    pcSection = "inventory-detail";
+    document.getElementById("dialog-title").textContent = item.name;
+    document.getElementById("dialog-text").hidden = false;
+    document.getElementById("dialog-text").textContent = `QUANTITÀ · ${item.quantity}\n${item.description}`;
+    showDialogArtwork(item.artwork, item.name, "inventory-detail-art");
+    pcActions.className = "pc-actions inventory-detail-actions";
+    const back = pcButton("A · TORNA ALLA STIVA", "inventory:list");
+    pcActions.replaceChildren(back); workstationButtons = [back]; workstationIndex = 0;
+  }
+  function renderRelicArchive() {
+    pcSection = "relic-archive"; dialog.classList.add("pc-mode");
+    document.getElementById("dialog-kicker").textContent = "CORE BUS · ARCHIVIO REPERTI";
+    document.getElementById("dialog-title").textContent = "Reperti recuperati";
+    document.getElementById("dialog-text").hidden = false;
+    document.getElementById("dialog-text").textContent = save.relics.length ? "A · apri la scheda del reperto. B · torna al Core Bus." : "Nessun reperto archiviato.";
+    dialogArtwork.hidden = true; pcActions.className = "pc-actions relic-archive-list"; pcActions.hidden = false;
+    const buttons = save.relics.map((id, index) => {
+      const relic = allRelics.find(item => item.id === id);
+      if (!relic) return null;
+      const button = pcButton("", `archive:item:${encodeURIComponent(id)}`);
+      button.className = `inventory-row${index === workstationIndex ? " is-focused" : ""}`;
+      button.innerHTML = `${relicArtwork(id, "inventory-art")}<span>${relic.title}</span><b>×1</b>`;
+      return button;
+    }).filter(Boolean);
+    pcActions.replaceChildren(...buttons); workstationButtons = buttons;
+    workstationIndex = Math.min(workstationIndex, Math.max(0, buttons.length - 1));
+  }
+  function openRelicArchive() {
+    openDialog("CORE BUS", "Archivio reperti", "");
+    dialog.classList.add("pc-mode"); renderRelicArchive();
+  }
+  function showRelicArchiveItem(id) {
+    const relic = allRelics.find(item => item.id === id && save.relics.includes(id));
+    if (!relic) return;
+    pcSection = "relic-detail";
+    document.getElementById("dialog-title").textContent = relic.title;
+    document.getElementById("dialog-text").hidden = false;
+    document.getElementById("dialog-text").textContent = `${relic.text}\n\nQUANTITÀ · 1`;
+    showDialogArtwork(relicArtworkSource(id), `Illustrazione della reliquia: ${relic.title}`, "inventory-detail-art");
+    pcActions.className = "pc-actions inventory-detail-actions";
+    const back = pcButton("A · TORNA AI REPERTI", "archive:list");
+    pcActions.replaceChildren(back); workstationButtons = [back]; workstationIndex = 0;
+  }
   function act() {
     if (resetInProgress) return;
     if (dialogOpen) {
@@ -1875,6 +2033,10 @@
       pendingAction = "read-sign"; signDialogOpen = true; signInputLockUntil = elapsed + .18;
       noticeQueue.length = 0;
       openDialog("CARTELLO", item.title, item.text);
+      const locationId = save.world === "planet" ? journey.planet : save.world === "body" ? route.body : route.sector;
+      const artwork = save.world === "planet" ? planetArtworkSource(locationId)
+        : save.world === "body" ? bodyArtworkSource(locationId) : sectorArtworkSource(locationId);
+      showDialogArtwork(artwork, `Illustrazione: ${item.title}`);
       return;
     }
     if (item.kind === "sector") {
@@ -1919,12 +2081,14 @@
         save.relics.push(relic.id);
         const material = blackBoxModules[planets.findIndex(entry => entry.id === journey.planet) % blackBoxModules.length].material;
         openDialog("RELIQUIA RARA · ESTRAZIONE", relic.title, `${relic.text}\n\n${stage === 2 ? "Archivio recuperato dal deposito già estratto." : `+2 ${materialTypes[material].name} · materiale raro estratto.`}`);
+        showDialogArtwork(relicArtworkSource(relic.id), `Illustrazione della reliquia: ${relic.title}`);
       }
       dirty = true; refreshBlackBoxProgress(); persist(); updateHud(); return;
     }
     if (item.kind === "relic") {
       save.relics.push(item.id); dirty = true; refreshBlackBoxProgress(); persist(); updateHud();
       openDialog("RELIQUIA TROVATA", item.title, item.text + "\n\nIn stiva. La sua funzione resta un mistero, come il motivo per cui mi porto dietro questa roba.");
+      showDialogArtwork(relicArtworkSource(item.id), `Illustrazione della reliquia: ${item.title}`);
     }
     if (item.kind === "planet" || item.kind === "body" || item.kind === "ship") {
       if (item.kind !== "ship") {
@@ -1979,7 +2143,7 @@
     else if (control === "atlas") { if (dialogOpen) closeDialog(); else openAtlas(); }
     else if (control === "select") {
       if (dialogOpen) closeDialog();
-      else openInventory();
+      else openInventoryPokedex();
     }
   }
   function acquire(control, source) {
@@ -2006,6 +2170,10 @@
     if (!dialogOpen) return;
     if (selectedModule) { closeModule(); renderPc(); return; }
     if (dialog.className.includes("map-mode")) { mapGoBack(); return; }
+    if (pcSection === "inventory-detail") { renderInventoryPokedex(); return; }
+    if (pcSection === "inventory") { closeDialog(); return; }
+    if (pcSection === "relic-detail") { renderRelicArchive(); return; }
+    if (pcSection === "relic-archive") { closeDialog(); return; }
     if (dialog.className.includes("pc-mode") && selectedMaterial) { selectedMaterial = null; workstationIndex = 0; renderPc(); return; }
     if (dialog.className.includes("pc-mode") && pcSection !== "board") {
       pcSection = "board"; renderPc(); return;
@@ -2396,15 +2564,15 @@
       const byShip = Math.hypot(save.player.x - 950, save.player.y - 1280) <= 100;
       label(byShip ? "NAVE" : "NAVE · A PER DECOLLARE", 950, 1345, "#fff4b6");
       for (const relic of save.world === "planet" && journey.planet === "verdalia" ? relics : []) if (!save.relics.includes(relic.id)) {
-        ctx.save(); ctx.translate(relic.x, relic.y); ctx.rotate(elapsed * .8);
-        shape([[0,-19],[16,0],[0,19],[-16,0]], "#ffe89c", "#a87154", 3); ctx.restore();
+        drawRelic(relic, 46);
         label("RELIQUIA", relic.x, relic.y - 30, "#fff4b6");
       }
       if (save.world === "planet" && !journey.scans.includes(journey.planet)) {
         circle(scanPoint.x, scanPoint.y, 16, "#c1a8da"); label("SONDA", scanPoint.x, scanPoint.y - 28, "#e5d5ef");
       }
       if (save.world === "planet" && !save.relics.includes(`relic-core:${journey.planet}`)) {
-        circle(materialNode.x, materialNode.y, 18, "#7edaca"); label(journey.nodes[journey.planet] ? "ESTRAI" : "NODO", materialNode.x, materialNode.y - 28, "#d5fff1");
+        drawRelic({ ...planetRelics.find(item => item.id === `relic-core:${journey.planet}`), x: materialNode.x, y: materialNode.y }, 48);
+        label(journey.nodes[journey.planet] ? "ESTRAI" : "NODO", materialNode.x, materialNode.y - 32, "#d5fff1");
       }
     }
     for (const rock of currentRocks()) if (!save.destroyed.includes(rock.id)) drawRock(rock);

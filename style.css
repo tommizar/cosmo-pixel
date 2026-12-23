@@ -41,6 +41,20 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .boot-mode #dialog-text{min-height:3em;font-size:14px;line-height:1.55}
 .boot-mode .pc-action{border-color:#69c9b5;background:#12343a;color:#cffff0}
 @media(max-width:600px){.planet-completion{font-size:9px;padding:5px 7px}.boot-mode .dialog h2{font-size:18px}.boot-mode #dialog-text{font-size:12px}}
+.dialog-artwork{display:flex;justify-content:center;align-items:center;margin:0 auto 12px;max-width:100%}
+.dialog-artwork[hidden]{display:none}
+.context-art{display:block;width:min(34vw,150px);height:auto;max-height:120px;object-fit:contain;border:1px solid #78cdbc55;border-radius:10px;background:#071923;box-shadow:0 6px 16px #020a10aa}
+.inventory-list,.relic-archive-list{display:flex;flex-direction:column;gap:4px;max-height:min(48dvh,390px);overflow-y:auto;padding:3px}
+.inventory-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 9px;border:1px solid #79b9ad55;border-radius:7px;background:#102e39;color:#e3fff4;text-align:left;font-size:12px;touch-action:pan-y}
+.inventory-row.is-focused,.inventory-row:focus-visible{outline:2px solid #b3f0c4;background:#1a4550}
+.inventory-row img{width:36px;height:36px;object-fit:contain}
+.inventory-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inventory-row b{color:#c4f6c1;font:900 12px ui-monospace,monospace}
+.inventory-detail-art{display:block;width:min(55vw,230px);height:auto;max-height:200px;object-fit:contain;margin:2px auto 12px;filter:drop-shadow(0 8px 16px #030b11)}
+.inventory-detail-actions{grid-template-columns:1fr}
+.relic-art{width:76px;height:86px;object-fit:contain}
+.battle-sprite[src$="nyxie-atlas.svg"]{image-rendering:auto;filter:drop-shadow(0 5px 8px #020b12cc)}
+@media(max-width:600px){.inventory-list,.relic-archive-list{max-height:44dvh}.inventory-row{min-height:44px;font-size:11px}.inventory-detail-art{width:min(48vw,190px);max-height:150px}.context-art{width:100px;max-height:82px}}
 @keyframes sector-transition{from{opacity:.15}to{opacity:1}}
 .sector-transition{animation:sector-transition .6s ease-out}
 .dialog-card{touch-action:pan-y;overscroll-behavior:contain}
