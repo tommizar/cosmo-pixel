@@ -25,6 +25,13 @@ function planetFixture(id, system, extra = {}) {
     }
   });
 }
+function blackBoxFixture(repaired = []) {
+  return {
+    schema: 2, repaired, legacyRepaired: [],
+    delivered: { stasis: 0, telemetry: 0, optics: 0, memory: 0 },
+    cells: Object.fromEntries(["stasis", "telemetry", "optics", "memory"].map(id => [id, Array(9).fill(false)]))
+  };
+}
 
 function game(initial, shared = {}, options = {}) {
   if (initial) shared[key] = JSON.stringify(initial);
@@ -40,6 +47,7 @@ function game(initial, shared = {}, options = {}) {
     setAttribute(name, value) { this[name] = value; }
     replaceChildren(...children) { this.children = children; }
     append(...children) { this.children = [...(this.children || []), ...children]; }
+    click() { this.listeners.get("click")?.({ target: this }); }
     hasPointerCapture() { return false; }
     getBoundingClientRect() { return { left: 0, top: 0, width: 114, height: 114 }; }
   }
@@ -60,13 +68,15 @@ function game(initial, shared = {}, options = {}) {
   node("battle-scene").hidden = true;
   const localStorage = {
     getItem: name => shared[name] || null,
-    setItem: (name, value) => { shared[name] = value; }
+    setItem: (name, value) => { shared[name] = value; },
+    removeItem: name => { delete shared[name]; }
   };
   let callback, time = 0;
   const window = {
     devicePixelRatio: 1,
     addEventListener: (type, fn) => events.set(type, fn),
     AudioContext: options.AudioContext,
+    location: { reload() { shared.__reload = (shared.__reload || 0) + 1; } },
     CosmoMusic: { create: () => options.music || { start() {}, stop() {}, setVolume() {} } }
   };
   const sandbox = { document, window, localStorage, innerWidth: 390, innerHeight: 844, Math, Number, JSON, Set, Map, Array, Error,
@@ -90,7 +100,7 @@ function descendants(element) {
   return [element, ...(element.children || []).flatMap(descendants)];
 }
 function findAction(g, action) {
-  return [g.node("pc-actions"), g.node("module-content")].flatMap(descendants).find(item => item.dataset.pcAction === action);
+  return [g.node("pc-actions"), g.node("module-content"), g.node("map-view")].flatMap(descendants).find(item => item.dataset.pcAction === action);
 }
 function contentText(element) {
   return descendants(element).map(item => item.textContent).join("\n");
@@ -196,7 +206,7 @@ test("introduzione nuova partita: avanzamento, salto e salvataggio senza riappar
   clickPcAction(g, "intro:next");
   assert.match(g.node("dialog-title").textContent, /SCATOLA NERA/);
   clickPcAction(g, "intro:next");
-  assert.match(g.node("dialog-text").textContent, /10 unità/);
+  assert.match(g.node("dialog-text").textContent, /cristalli e isotopi sono rari/);
   clickPcAction(g, "intro:skip");
   assert.equal(g.saved().introSeen, true);
   assert.equal(g.node("dialog").hidden, true);
@@ -216,9 +226,10 @@ test("START apre hub, diario, squadra e impostazioni con volume persistente", ()
   g.start(); g.press("Enter");
   for (const action of ["hub:pc", "atlas", "hub:journal", "hub:team", "hub:settings"]) assert.ok(findAction(g, action));
   clickPcAction(g, "hub:journal");
-  assert.match(g.node("dialog-text").textContent, /Stasi & Sintesi: 3\/10/);
-  assert.match(g.node("dialog-text").textContent, /Telemetria Scafo: 10\/10/);
-  assert.match(g.node("dialog-text").textContent, /LOG 02/);
+  assert.match(g.node("dialog-text").textContent, /Stasi & Sintesi: 0\/9 celle/);
+  assert.match(g.node("dialog-text").textContent, /Telemetria Scafo: 0\/9 celle/);
+  assert.match(g.node("dialog-text").textContent, /vecchio log archiviato, non decifrato/);
+  assert.doesNotMatch(g.node("dialog-text").textContent, /LOG 02|MESSAGGIO FINALE/);
   clickPcAction(g, "hub:menu"); clickPcAction(g, "hub:team");
   assert.ok(findAction(g, "section:team"));
   g.press("Enter"); clickPcAction(g, "hub:settings");
@@ -360,22 +371,90 @@ test("i salvataggi legacy migrano i materiali senza perdere i progressi", () => 
   assert.equal(g.saved().player.x, 910);
 });
 
-test("il PC ripara i quattro moduli e sblocca log e messaggio finale", () => {
-  const g = game(fixture("space", 800, 1000, { materials: { polymer: 10, metal: 10, crystal: 10, isotope: 10 } }));
+test("quantità generiche e completamenti legacy non sbloccano log o messaggio finale", () => {
+  const g = game(fixture("space", 800, 1000, {
+    materials: { polymer: 40, metal: 40, crystal: 40, isotope: 40 },
+    blackBox: { repaired: ["stasis", "telemetry", "optics", "memory"] }
+  }));
   g.start(); g.press("p");
+  clickPcAction(g, "module:stasis");
+  assert.match(contentText(g.node("module-content")), /celle scoperte: 0\/9/);
+  assert.match(contentText(g.node("module-content")), /Dati frammentati/);
+  assert.doesNotMatch(contentText(g.node("module-content")), /LOG 01 ·/);
+  g.press("z");
+  clickPcAction(g, "core");
+  assert.match(contentText(g.node("module-content")), /vecchio completamento archiviato/);
+  assert.doesNotMatch(contentText(g.node("module-content")), /MESSAGGIO FINALE|LOG 01 ·/);
+  assert.equal(g.saved().blackBox.repaired.length, 0);
+  assert.deepEqual(g.saved().blackBox.legacyRepaired, ["stasis", "telemetry", "optics", "memory"]);
+});
+
+test("nove celle richiedono componenti consegnati e ricerca prima di decifrare i log", () => {
+  const systems = ["origine", "soglia", "specchio", "abisso"];
+  const sectors = systems.flatMap(id => [`${id}:1`, `${id}:2`]);
+  const planetIds = ["verdalia", "ruggine", "lunarga", "cineria", "vetria", "talassa", "brina", "umbra", "ferrox", "sidera", "mirida", "nexia", "opalia", "silice", "orbis", "tenebra", "albedo", "caligo", "sutura", "esca"];
+  const creatures = ["nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum", "grumoth", "thessyr", "khepruun", "zalmyr", "veli", "troll"];
+  const state = fixture("space", 800, 1000, {
+    materials: { polymer: 10, metal: 10, crystal: 10, isotope: 10 },
+    creatures, seen: creatures, team: creatures.slice(0, 6), relics: planetIds.map(id => `relic-core:${id}`),
+    exploration: {
+      system: "origine", planet: "verdalia", systems, planets: planetIds, echoes: systems, scans: planetIds,
+      nodes: Object.fromEntries(planetIds.map(id => [id, 2])),
+      spaceAreas: Object.fromEntries(systems.map(id => [id, [0]])),
+      planetAreas: Object.fromEntries(planetIds.map(id => [id, [0]])),
+      returnPosition: { x: 900, y: 1000 }, sector: "origine:1", sectors,
+      sectorAreas: Object.fromEntries(sectors.map(id => [id, [0]])), bodies: [], bodyAreas: {}, body: null
+    }
+  });
+  const g = game(state); g.start(); g.press("p");
   for (const id of ["stasis", "telemetry", "optics", "memory"]) {
     clickPcAction(g, `module:${id}`);
-    clickPcAction(g, `repair:${id}`);
-    assert.match(contentText(g.node("module-content")), /Ripristinato: 10\/10/);
+    for (let i = 0; i < 4; i++) clickPcAction(g, `deliver:${id}`);
+    assert.match(contentText(g.node("module-content")), /9\/9 · MODULO DECIFRATO/);
+    assert.match(contentText(g.node("module-content")), /LOG 0[1-4] ·/);
+    assert.equal(g.saved().blackBox.cells[id].filter(Boolean).length, 9);
     g.press("z");
-    assert.equal(g.node("module-backdrop").hidden, true);
-    assert.equal(g.node("dialog").hidden, false);
   }
-  assert.deepEqual(g.saved().blackBox.repaired, ["stasis", "telemetry", "optics", "memory"]);
   assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
   clickPcAction(g, "core");
   assert.match(contentText(g.node("module-content")), /MESSAGGIO FINALE/);
   assert.match(contentText(g.node("module-content")), /non custodiva una risposta/i);
+});
+
+test("reset salvataggio richiede una seconda conferma esplicita", () => {
+  const g = game(fixture("space", 800, 1000, { creatures: ["lume"], team: ["lume"] }));
+  g.start(); g.press("Enter"); clickPcAction(g, "hub:settings");
+  clickPcAction(g, "settings:reset:begin");
+  assert.ok(findAction(g, "settings:reset:confirm"));
+  assert.ok(findAction(g, "settings:reset:cancel"));
+  assert.ok(g.shared[key]);
+  clickPcAction(g, "settings:reset:confirm");
+  assert.equal(g.shared[key], undefined);
+  assert.equal(g.shared.__reload, 1);
+});
+
+test("la mappa a livelli seleziona entità e salva un waypoint con indicatore", () => {
+  const g = game(fixture("space", 800, 1000));
+  g.start(); g.press("Enter"); clickPcAction(g, "hub:map");
+  assert.match(contentText(g.node("map-view")), /SCEGLI UN UNIVERSO/);
+  assert.equal(descendants(g.node("map-view")).filter(item => item.dataset.pcAction?.startsWith("map:universe:")).length, 2);
+  clickPcAction(g, "map:universe:Origine");
+  clickPcAction(g, "map:system:origine");
+  assert.equal(descendants(g.node("map-view")).filter(item => item.dataset.pcAction?.startsWith("map:sector:")).length, 2);
+  clickPcAction(g, "map:sector:origine:1");
+  clickPcAction(g, "map:select:planet:verdalia");
+  assert.ok(findAction(g, "map:waypoint"));
+  clickPcAction(g, "map:waypoint");
+  assert.equal(g.saved().exploration.waypoint.label, "Verdalia");
+  assert.equal(g.saved().exploration.waypoint.sector, "origine:1");
+  assert.equal(g.node("waypoint").hidden, false);
+  assert.match(g.node("waypoint-label").textContent, /Verdalia ·/);
+  assert.match(g.node("waypoint-arrow").style.transform, /rotate/);
+  g.node("minimap").click();
+  assert.ok(g.node("minimap").classes.has("is-compact"));
+  const restored = game(null, g.shared);
+  restored.start();
+  assert.equal(restored.saved().exploration.waypoint.label, "Verdalia");
 });
 
 test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", () => {
@@ -432,9 +511,12 @@ test("l'albero del PC applica prerequisiti e costi delle rimappature", () => {
 });
 
 test("nodi e cavi riflettono il salvataggio e il pannello si chiude senza uscire dal PC", () => {
+  const blackBox = blackBoxFixture(["telemetry"]);
+  blackBox.delivered.telemetry = 10;
+  blackBox.cells.telemetry.fill(true);
   const g = game(fixture("space", 800, 1000, {
     materials: { polymer: 3, metal: 0, crystal: 0, isotope: 0 },
-    blackBox: { repaired: ["telemetry"] }, capsules: 2
+    blackBox, capsules: 2
   }));
   g.start(); g.press("p");
   const cables = descendants(g.node("pc-actions")).filter(item => item["data-module"]);
@@ -443,19 +525,19 @@ test("nodi e cavi riflettono il salvataggio e il pannello si chiude senza uscire
   assert.doesNotMatch(cables.find(item => item["data-module"] === "stasis").class, /is-active/);
   assert.match(contentText(findAction(g, "craft")), /CAPSULE 2/);
   clickPcAction(g, "module:stasis");
-  assert.match(contentText(g.node("module-content")), /Danneggiato: 3\/10/);
-  assert.equal(findAction(g, "repair:stasis").disabled, true);
+  assert.match(contentText(g.node("module-content")), /consegnati al modulo: 0\/10/);
+  assert.equal(findAction(g, "deliver:stasis").disabled, false);
   g.node("module-backdrop").listeners.get("click")({ target: g.node("module-backdrop") });
   assert.equal(g.node("module-backdrop").hidden, true);
   assert.equal(g.node("dialog").hidden, false);
   clickPcAction(g, "module:telemetry");
-  assert.match(contentText(g.node("module-content")), /Ripristinato: 10\/10/);
+  assert.match(contentText(g.node("module-content")), /9\/9 · MODULO DECIFRATO/);
   assert.match(contentText(g.node("module-content")), /LOG 02/);
   g.node("module-close").listeners.get("click")();
   assert.equal(g.node("module-backdrop").hidden, true);
   const restored = game(null, g.shared);
   restored.start(); restored.press("p"); clickPcAction(restored, "module:telemetry");
-  assert.match(contentText(restored.node("module-content")), /Ripristinato: 10\/10/);
+  assert.match(contentText(restored.node("module-content")), /9\/9 · MODULO DECIFRATO/);
 });
 
 test("l'atlante mostra le sagome incognite e rivela solo le creature incontrate, anche dopo il riavvio", () => {
@@ -622,10 +704,18 @@ test("echi, sonde, nodi e mappa si sincronizzano con diario e salvataggio", () =
   echo.start(); echo.press("z");
   assert.deepEqual(echo.saved().exploration.echoes, ["origine"]);
   echo.press("Enter"); clickPcAction(echo, "hub:map");
-  assert.match(echo.node("dialog-text").textContent, /UNIVERSO ORIGINE · parziale/);
-  assert.match(echo.node("dialog-text").textContent, /Sistema Specchio · Settore 1 · inesplorato/);
-  assert.match(echo.node("dialog-text").textContent, /Satellite 1 · inesplorato/);
-  assert.match(echo.node("dialog-text").textContent, /Asteroide 1 · inesplorato/);
+  assert.match(contentText(echo.node("map-view")), /SCEGLI UN UNIVERSO/);
+  clickPcAction(echo, "map:universe:Origine");
+  assert.match(contentText(echo.node("map-view")), /Rotta di Verdalia/);
+  clickPcAction(echo, "map:system:origine");
+  clickPcAction(echo, "map:sector:origine:1");
+  assert.match(contentText(echo.node("map-view")), /Satellite 1/);
+  assert.match(contentText(echo.node("map-view")), /Asteroide 1/);
+  clickPcAction(echo, "map:system-up");
+  clickPcAction(echo, "map:universe-up");
+  clickPcAction(echo, "map:system:soglia");
+  clickPcAction(echo, "map:sector:soglia:1");
+  assert.match(contentText(echo.node("map-view")), /Satellite 3/);
   clickPcAction(echo, "hub:menu"); clickPcAction(echo, "hub:journal");
   assert.match(echo.node("dialog-text").textContent, /Echi 1\/4/);
 
@@ -647,7 +737,7 @@ test("echi, sonde, nodi e mappa si sincronizzano con diario e salvataggio", () =
   const restored = game(null, node.shared);
   restored.start(); restored.press("Enter"); clickPcAction(restored, "hub:journal");
   assert.match(restored.node("dialog-text").textContent, /scansioni 1\/20/i);
-  assert.match(restored.node("dialog-text").textContent, /Stasi & Sintesi: 2\/10/);
+  assert.match(restored.node("dialog-text").textContent, /Stasi & Sintesi: 1\/9 celle/);
   assert.match(restored.node("dialog-text").textContent, /Archivio di Verdalia/);
 });
 
@@ -664,7 +754,8 @@ test("satelliti e asteroidi sono visitabili, privi di creature e persistono nell
     assert.match(sign.node("dialog-title").textContent, /Terminale/);
     const restored = game(null, sign.shared);
     restored.start(); restored.press("Enter"); clickPcAction(restored, "hub:map");
-    assert.match(restored.node("dialog-text").textContent, new RegExp(`${id.includes("satellite") ? "Satellite" : "Asteroide"} 1 · parziale`));
+    clickPcAction(restored, "map:universe:Origine"); clickPcAction(restored, "map:system:origine"); clickPcAction(restored, "map:sector:origine:1");
+    assert.match(contentText(restored.node("map-view")), new RegExp(`${id.includes("satellite") ? "Satellite" : "Asteroide"} 1`));
     const ship = game({ ...sign.saved(), player: { x: 950, y: 1280 } });
     ship.start(); ship.press("z");
     assert.equal(ship.saved().world, "space");
@@ -717,16 +808,29 @@ test("migrazione conserva il pianeta nel secondo settore e i detriti già raccol
 test("ogni settore nella mappa contiene due o tre pianeti e un satellite", () => {
   const g = game(fixture("space", 800, 1000));
   g.start(); g.press("Enter"); clickPcAction(g, "hub:map");
-  const text = g.node("dialog-text").textContent;
-  const sections = text.split("\n").filter(line => / · Settore [12] · /.test(line));
-  assert.equal(sections.length, 8);
-  const groups = text.split(/\n  [^\n]* · Settore [12] · [^\n]*/).slice(1);
-  for (const group of groups) {
-    const planets = group.match(/    Pianeta /g) || [];
-    assert.ok(planets.length === 2 || planets.length === 3);
-    assert.equal((group.match(/    Satellite /g) || []).length, 1);
-    assert.ok((group.match(/    Asteroide /g) || []).length <= 1);
+  let sectorCount = 0;
+  for (const [universe, systems] of [["Origine", ["origine", "soglia"]], ["Specchio", ["specchio", "abisso"]]]) {
+    clickPcAction(g, `map:universe:${universe}`);
+    for (const system of systems) {
+      clickPcAction(g, `map:system:${system}`);
+      const sectors = descendants(g.node("map-view")).map(item => item.dataset.pcAction).filter(action => action?.startsWith("map:sector:"));
+      assert.equal(sectors.length, 2);
+      for (const action of sectors) {
+        clickPcAction(g, action);
+        const nodes = descendants(g.node("map-view")).filter(item => item.dataset.pcAction?.startsWith("map:select:"));
+        const planets = nodes.filter(item => item.dataset.pcAction?.startsWith("map:select:planet:"));
+        const bodies = nodes.filter(item => item.dataset.pcAction?.startsWith("map:select:body:"));
+        assert.ok(planets.length === 2 || planets.length === 3);
+        assert.equal(bodies.filter(item => contentText(item).includes("Satellite")).length, 1);
+        assert.ok(bodies.filter(item => contentText(item).includes("Asteroide")).length <= 1);
+        sectorCount++;
+        clickPcAction(g, "map:system-up");
+      }
+      clickPcAction(g, "map:universe-up");
+    }
+    clickPcAction(g, "map:root");
   }
+  assert.equal(sectorCount, 8);
 });
 
 test("nessuna creatura nello spazio e al massimo una creatura attiva per pianeta", () => {
@@ -787,8 +891,10 @@ test("scatola nera e albero sono raggiungibili dal PC", () => {
   const g = game(fixture("space", 800, 1000));
   g.start(); g.press("p");
   clickPcAction(g, "module:stasis");
-  assert.ok(findAction(g, "repair:stasis"));
+  assert.ok(findAction(g, "deliver:stasis"));
   g.press("z"); clickPcAction(g, "module:telemetry");
   assert.ok(findAction(g, "upgrade:vector"));
   assert.match(contentText(g.node("module-content")), /Frammenti di scafo/);
+  g.press("z"); clickPcAction(g, "module:optics");
+  assert.match(contentText(g.node("module-content")), /Rarità: raro/);
 });

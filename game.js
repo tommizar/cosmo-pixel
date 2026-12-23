@@ -9,6 +9,10 @@
   const notice = document.getElementById("notice");
   const interaction = document.getElementById("interaction");
   const minimap = document.getElementById("minimap");
+  const waypointView = document.getElementById("waypoint");
+  const waypointArrow = document.getElementById("waypoint-arrow");
+  const waypointLabel = document.getElementById("waypoint-label");
+  const mapView = document.getElementById("map-view");
   const SIZE = 2000, CELLS = 4, CELL = SIZE / CELLS, SAVE_KEY = "cosmo-pixel-rpg-v1";
   const spaceSigns = [
     { x: 760, y: 920, title: "Benvenuti nel settore", text: "Rotta di Verdalia: biosfera di classe M, atmosfera respirabile e una risonanza quantistica ancora priva di spiegazione.\n\nIl navigatore la definisce ospitale. È una scatola di latta con deliri di grandezza: non mi fido un cazzo." },
@@ -27,23 +31,31 @@
     { id: "relic-seed", x: 1500, y: 430, title: "Seme Stellare", text: "Capsula germinale a emissione fotonica: il suo nucleo reagisce alla telemetria come se riconoscesse un osservatore.\n\nSe cresce, magari illumina la stiva. Se chiede l'affitto, lo lancio nel vuoto." }
   ];
   const materialTypes = {
-    polymer: { category: "BIO-POLIMERI & FLUIDI", name: "Idrogel di sintesi", lore: "fluido polimerico a memoria molecolare", reaction: "Gel alieno. Se si mette a pulsare, lo lascio a un collega.", color: "#b3cde0" },
-    metal: { category: "METALLI & FRAMMENTI", name: "Frammenti di scafo", lore: "lega ferrosa sinterizzata dalla pressione orbitale", reaction: "Il cosmo ricicla tutto: finalmente una sua idea che non fa schifo.", color: "#c28d70" },
-    crystal: { category: "CRISTALLI & OTTICHE", name: "Ottica a reticolo", lore: "prisma fotonico con risonanza quantistica stabile", reaction: "Il cosmo canta in frequenze impossibili. Io sento solo i crediti tintinnare, cazzo.", color: "#8be3d3" },
-    isotope: { category: "NUCLEI & ISOTOPI", name: "Nucleo isotopico", lore: "microreattore a decadimento controllato", reaction: "Una stella in miniatura. Se esplode, almeno sarà una morte con stile.", color: "#eddb7f" }
+    polymer: { category: "BIO-POLIMERI & FLUIDI", name: "Idrogel di sintesi", rarity: "comune", lore: "fluido polimerico a memoria molecolare", reaction: "Gel alieno. Se si mette a pulsare, lo lascio a un collega.", color: "#b3cde0" },
+    metal: { category: "METALLI & FRAMMENTI", name: "Frammenti di scafo", rarity: "comune", lore: "lega ferrosa sinterizzata dalla pressione orbitale", reaction: "Il cosmo ricicla tutto: finalmente una sua idea che non fa schifo.", color: "#c28d70" },
+    crystal: { category: "CRISTALLI & OTTICHE", name: "Ottica a reticolo", rarity: "raro", lore: "prisma fotonico con risonanza quantistica stabile", reaction: "Il cosmo canta in frequenze impossibili. Io sento solo i crediti tintinnare, cazzo.", color: "#8be3d3" },
+    isotope: { category: "NUCLEI & ISOTOPI", name: "Nucleo isotopico", rarity: "raro", lore: "microreattore a decadimento controllato", reaction: "Una stella in miniatura. Se esplode, almeno sarà una morte con stile.", color: "#eddb7f" }
   }
   const materialTypesKeys = Object.keys(materialTypes);
   const blackBoxModules = [
-    { id: "stasis", name: "Stasi & Sintesi", material: "polymer", log: "LOG 01 · La stasi non arresta il tempo: conserva soltanto la materia mentre il significato marcisce altrove." },
-    { id: "telemetry", name: "Telemetria Scafo", material: "metal", log: "LOG 02 · Lo scafo registra ogni impatto. Nessun dato dimostra che il viaggio avesse una destinazione." },
-    { id: "optics", name: "Ottica Causale", material: "crystal", log: "LOG 03 · Gli eventi osservati cambiano ordine; causa ed effetto sono etichette applicate dopo il disastro." },
-    { id: "memory", name: "Kernel Memoria", material: "isotope", log: "LOG 04 · La memoria ricostruisce un passato coerente. Coerente non significa vero." }
+    { id: "stasis", name: "Stasi & Sintesi", material: "polymer", scan: { oceanico: 1 }, nodes: 1, relics: 2, seen: 2, captures: 1, log: "LOG 01 · La stasi non ferma il tempo: congela soltanto la materia mentre il significato marcisce altrove.", diagram: "stasis" },
+    { id: "telemetry", name: "Telemetria Scafo", material: "metal", scan: { roccioso: 3 }, nodes: 4, relics: 5, seen: 5, captures: 2, log: "LOG 02 · Ogni scafo ricorda l'impatto; nessun dato prova che il viaggio avesse una destinazione.", diagram: "telemetry" },
+    { id: "optics", name: "Ottica Causale", material: "crystal", scan: { gassoso: 2 }, nodes: 8, relics: 10, seen: 9, captures: 4, log: "LOG 03 · Gli eventi cambiano ordine quando li osservi. Causa ed effetto sono etichette applicate dopo il disastro.", diagram: "optics" },
+    { id: "memory", name: "Kernel Memoria", material: "isotope", scan: { roccioso: 1, oceanico: 1, gassoso: 1 }, nodes: 14, relics: 15, seen: 12, captures: 6, log: "LOG 04 · La memoria ricostruisce un passato coerente. Coerente non significa vero; significa solo che la bugia ha retto ai test.", diagram: "memory" }
   ];
+  const moduleDeliverySteps = [2, 2, 2, 4];
   const shipUpgrades = [
     { id: "vector", name: "Rimappatura vettoriale", cost: { metal: 5, isotope: 2 }, requires: [], bonus: { speed: 0.1 }, effect: "Velocità di crociera +10%" },
     { id: "phase", name: "Fascia di fase", cost: { crystal: 5, isotope: 2 }, requires: ["vector"], bonus: { fireRate: 0.05 }, effect: "Ricarica dell'arma accelerata" },
     { id: "causal", name: "Matrice retrocausale", cost: { polymer: 5, crystal: 5 }, requires: ["vector"], bonus: { captureRange: 25 }, effect: "Portata del dispositivo di cattura +25" }
   ];
+  function defaultBlackBox() {
+    return {
+      schema: 2, repaired: [], legacyRepaired: [],
+      delivered: Object.fromEntries(blackBoxModules.map(module => [module.id, 0])),
+      cells: Object.fromEntries(blackBoxModules.map(module => [module.id, Array(9).fill(false)]))
+    };
+  }
   const creatureSpecies = [
     { id: "lume", name: "Lume di Verdalia", world: "planet", x: 680, y: 820, color: "#b9f08f", lore: "organismo fototrofo con membrana a conduzione bio-polimerica", reaction: "Una lampada vivente. Almeno questa non paga bolletta.", bonus: { speed: 0.07 }, bonusText: "Velocità +7%" },
     { id: "ronzio", name: "Ronzio di fase", world: "space", x: 610, y: 680, color: "#e7b5ff", lore: "sciame senziente sincronizzato su frequenze subspaziali", reaction: "Una nuvola di moscerini quantistici. Che rottura di palle.", bonus: { fireRate: 0.03 }, bonusText: "Ricarica arma +0,03 s" },
@@ -162,7 +174,7 @@
       world: "space", player: { x: 800, y: 1000 }, heading: { x: 0, y: -1 },
       visited: { space: [], planet: [] }, destroyed: [], relics: [],
       materials: { polymer: 0, metal: 0, crystal: 0, isotope: 0 },
-      capsules: 0, creatures: [], team: [], seen: [], blackBox: { repaired: [] }, upgrades: [],
+      capsules: 0, creatures: [], team: [], seen: [], blackBox: defaultBlackBox(), upgrades: [],
       introSeen: false, settings: { sfx: true, music: true, volume: 0.5 }
     }
   };
@@ -177,7 +189,7 @@
           : [...planetSigns, ...relics, { x: 950, y: 1280 }];
         reserved.push(...legacySpecies.filter(species => species.world === world));
         if (reserved.some(place => Math.hypot(x - place.x, y - place.y) < 85)) continue;
-        const material = ["polymer", "metal", "crystal", "isotope"][(row + col + i + (world === "planet" ? 1 : 0)) % 4];
+        const material = ["polymer", "metal", "crystal", "isotope", "polymer", "metal", "crystal", "metal", "polymer", "metal", "polymer", "metal", "polymer", "metal", "isotope", "metal"][(row + col + i + (world === "planet" ? 1 : 0)) % 16];
         rocks.push({ id: `${world}-${row}-${col}-${i}`, world, x, y, material, size: 23 + i * 3 });
       }
     }
@@ -189,6 +201,7 @@
   let state = "title", dialogOpen = false, blockFire = false, W = 0, H = 0, scale = 1;
   let stickPointer = null, stickX = 0, stickY = 0, shot = 0, last = 0, elapsed = 0, noticeUntil = 0;
   let bullets = [], particles = [], battle = null, pcSection = "board", selectedModule = null;
+  let mapPath = { universe: null, system: null, sector: null, selected: null }, resetPending = false, minimapCompact = false;
   let introIndex = -1, battleView = false, lastBattleMessage = "", audioContext = null, audioFailed = false;
 
   const pcActions = document.getElementById("pc-actions");
@@ -228,7 +241,22 @@
       if (data.settings === undefined) { data.settings = { sfx: true, music: true, volume: 0.5 }; dirty = true; }
       if (data.settings && data.settings.music === undefined) { data.settings.music = true; dirty = true; }
       if (data.seen === undefined) { data.seen = [...data.creatures]; dirty = true; }
-      data.blackBox ??= { repaired: [] }; data.upgrades ??= [];
+      if (!data.blackBox || typeof data.blackBox !== "object" || Array.isArray(data.blackBox)) data.blackBox = { repaired: [] };
+      if (data.blackBox.schema !== 2) {
+        const oldRepaired = Array.isArray(data.blackBox.repaired) ? data.blackBox.repaired : [];
+        data.blackBox = { schema: 2, repaired: [], legacyRepaired: [...new Set([...(data.blackBox.legacyRepaired || []), ...oldRepaired])], delivered: {}, cells: {} };
+        dirty = true;
+      }
+      data.blackBox.repaired ??= [];
+      data.blackBox.legacyRepaired ??= [];
+      data.blackBox.delivered ??= {};
+      data.blackBox.cells ??= {};
+      for (const module of blackBoxModules) {
+        data.blackBox.delivered[module.id] ??= 0;
+        data.blackBox.cells[module.id] ??= Array(9).fill(false);
+      }
+      if (data.exploration) data.exploration.waypoint ??= null;
+      data.upgrades ??= [];
       const validProgression = Number.isSafeInteger(data.capsules) && data.capsules >= 0 &&
         Array.isArray(data.creatures) && new Set(data.creatures).size === data.creatures.length &&
         data.creatures.every(id => creatureById.has(id)) &&
@@ -236,9 +264,13 @@
         data.team.every(id => data.creatures.includes(id)) &&
         Array.isArray(data.seen) && new Set(data.seen).size === data.seen.length &&
         data.seen.every(id => creatureById.has(id)) && data.creatures.every(id => data.seen.includes(id)) &&
-        data.blackBox && Array.isArray(data.blackBox.repaired) &&
+        data.blackBox && data.blackBox.schema === 2 && Array.isArray(data.blackBox.repaired) &&
         new Set(data.blackBox.repaired).size === data.blackBox.repaired.length &&
         data.blackBox.repaired.every(id => blackBoxModules.some(module => module.id === id)) &&
+        Array.isArray(data.blackBox.legacyRepaired) && new Set(data.blackBox.legacyRepaired).size === data.blackBox.legacyRepaired.length &&
+        data.blackBox.legacyRepaired.every(id => blackBoxModules.some(module => module.id === id)) &&
+        blackBoxModules.every(module => Number.isSafeInteger(data.blackBox.delivered[module.id]) && data.blackBox.delivered[module.id] >= 0 && data.blackBox.delivered[module.id] <= 10 &&
+          Array.isArray(data.blackBox.cells[module.id]) && data.blackBox.cells[module.id].length === 9 && data.blackBox.cells[module.id].every(cell => typeof cell === "boolean")) &&
         Array.isArray(data.upgrades) && new Set(data.upgrades).size === data.upgrades.length &&
         data.upgrades.every(id => shipUpgrades.some(upgrade => upgrade.id === id)) &&
         typeof data.introSeen === "boolean" && data.settings && typeof data.settings.sfx === "boolean" && typeof data.settings.music === "boolean" &&
@@ -300,6 +332,11 @@
     journey = save.exploration;
   }
   const route = save.exploration;
+  if (route.waypoint !== null && (!route.waypoint || typeof route.waypoint.label !== "string" ||
+      !sectorById.has(route.waypoint.sector) || !Number.isFinite(route.waypoint.x) || route.waypoint.x < 0 || route.waypoint.x > SIZE ||
+      !Number.isFinite(route.waypoint.y) || route.waypoint.y < 0 || route.waypoint.y > SIZE)) {
+    route.waypoint = null; dirty = true;
+  }
   function bindAreas() {
     save.visited.space = route.sectorAreas[route.sector] ||= [];
     if (route.sector.endsWith(":1")) route.spaceAreas[route.system] = save.visited.space;
@@ -376,6 +413,20 @@
   resize();
   function percent(world) { return Math.floor(new Set(save.visited[world]).size / 16 * 100); }
   function cellAt(x, y) { return Math.min(3, Math.floor(y / CELL)) * CELLS + Math.min(3, Math.floor(x / CELL)); }
+  function updateWaypointIndicator() {
+    const waypoint = route.waypoint;
+    waypointView.hidden = !waypoint;
+    if (!waypoint) return;
+    const reachable = save.world === "space" && route.sector === waypoint.sector;
+    waypointLabel.textContent = reachable ? `${waypoint.label} · ${Math.round(Math.hypot(save.player.x - waypoint.x, save.player.y - waypoint.y))} m` : `${waypoint.label} · ${sectorById.get(waypoint.sector).name}`;
+    waypointArrow.hidden = !reachable;
+    if (reachable) {
+      const dx = waypoint.x - save.player.x, dy = waypoint.y - save.player.y;
+      const targetAngle = Math.atan2(dx, -dy);
+      const headingAngle = Math.atan2(save.heading.x, -save.heading.y);
+      waypointArrow.style.transform = `rotate(${(targetAngle - headingAngle) * 180 / Math.PI}deg)`;
+    }
+  }
   function areaName() {
     const index = cellAt(save.player.x, save.player.y), col = index % 4, row = Math.floor(index / 4);
     if (save.world === "space") return `${sectorById.get(route.sector).name.toUpperCase()} · ${row + 1}-${col + 1}`;
@@ -430,12 +481,13 @@
       return tile;
     }));
     minimap.setAttribute("aria-label", `Mappa: ${percent(save.world === "space" ? "space" : "planet")}% esplorato. Giallo: posizione; rosa: creatura; bianco: cartello; viola: eco, scansione o reliquia; verde: materiali; azzurro: pianeta, nave o wormhole.`);
+    updateWaypointIndicator();
   }
   function discover() {
     const cell = cellAt(save.player.x, save.player.y);
     const areas = save.visited[save.world === "space" ? "space" : "planet"];
     const newCell = !areas.includes(cell);
-    if (newCell) { areas.push(cell); dirty = true; }
+    if (newCell) { areas.push(cell); dirty = true; refreshBlackBoxProgress(); }
     if (newCell || cell !== renderedMapCell) updateHud();
   }
   function flash(text) { notice.textContent = text; notice.hidden = false; noticeUntil = elapsed + 3.5; }
@@ -461,7 +513,8 @@
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
     battleScene.hidden = true;
     if (!battle) battleView = false;
-    dialog.classList.remove("battle-mode", "pc-mode"); closeModule();
+    dialog.classList.remove("battle-mode", "pc-mode", "map-mode"); closeModule();
+    mapView.hidden = true; document.getElementById("dialog-text").hidden = false;
     document.getElementById("dialog-close").hidden = false;
     pcActions.hidden = true;
     document.getElementById("dialog-kicker").textContent = kicker;
@@ -476,7 +529,7 @@
       renderBattle(lastBattleMessage); return;
     }
     pendingTransit = null; battleScene.hidden = true;
-    battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode"); closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true;
+    battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode", "map-mode"); mapView.hidden = true; document.getElementById("dialog-text").hidden = false; closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true;
   }
   function nearby() {
     const p = save.player;
@@ -539,8 +592,8 @@
   }
   const introPages = [
     ["BACKUP ENTROPICO", "L'universo è un backup entropico: copie di realtà decadono in un archivio senza origine.\n\n«Ottimo. Anche il cosmo ha perso l'originale.»"],
-    ["SCATOLA NERA", "La Scatola Nera danneggiata conserva quattro frammenti di telemetria del passato.\n\n«Speriamo non sia un'altra fottuta password.»"],
-    ["QUATTRO MATERIALI", "Bio-polimeri, metalli, cristalli e isotopi: servono 10 unità dedicate per ogni modulo.\n\n«Quaranta pezzi di merda cosmica. Si comincia bene.»"]
+    ["SCATOLA NERA", "La Scatola Nera conserva quattro macro-moduli e nove tasselli di dati ciascuno. I log non si comprano a peso: servono scansioni, reperti, estrazioni e osservazioni dell'Atlante.\n\n«Finalmente una serratura che non si apre con quattro manciate di ferraglia.»"],
+    ["RISORSE E RICERCA", "Bio-polimeri e metalli sono comuni; cristalli e isotopi sono rari. Consegna componenti alla Scatola Nera, esplora ambienti diversi e completa i rilievi: una quantità senza contesto è solo un'altra forma di rumore.\n\n«Il cosmo ama i moduli. Io amo quando il cosmo paga il conto.»"]
   ];
   function showIntro() {
     const [title, text] = introPages[introIndex];
@@ -567,18 +620,65 @@
     );
     sound(540);
   }
+  function researchSnapshot() {
+    const scannedEnvironments = journey.scans.map(id => planetById.get(id).environment);
+    const completeNodes = Object.values(journey.nodes).filter(stage => stage === 2).length;
+    const planetaryRelics = planetRelics.filter(relic => save.relics.includes(relic.id)).length;
+    const activeSeen = atlasRoster.filter(creature => save.seen.includes(creature.id)).length;
+    const activeCaptured = atlasRoster.filter(creature => save.creatures.includes(creature.id)).length;
+    return { scannedEnvironments, completeNodes, planetaryRelics, activeSeen, activeCaptured };
+  }
+  function moduleCells(module, snapshot = researchSnapshot()) {
+    const delivered = save.blackBox.delivered[module.id];
+    return [
+      delivered >= 2, delivered >= 4, delivered >= 6, delivered >= 10,
+      Object.entries(module.scan).every(([environment, count]) => snapshot.scannedEnvironments.filter(item => item === environment).length >= count),
+      snapshot.completeNodes >= module.nodes,
+      snapshot.planetaryRelics >= module.relics,
+      snapshot.activeSeen >= module.seen,
+      snapshot.activeCaptured >= module.captures
+    ];
+  }
+  function refreshBlackBoxProgress() {
+    let changed = false;
+    const snapshot = researchSnapshot();
+    for (const module of blackBoxModules) {
+      const savedCells = save.blackBox.cells[module.id];
+      moduleCells(module, snapshot).forEach((revealed, index) => {
+        if (revealed && !savedCells[index]) { savedCells[index] = true; changed = true; }
+      });
+      if (savedCells.every(Boolean) && !save.blackBox.repaired.includes(module.id)) {
+        save.blackBox.repaired.push(module.id);
+        changed = true;
+      }
+    }
+    if (changed) { dirty = true; persist(); }
+    return changed;
+  }
+  function finalResearchComplete(snapshot = researchSnapshot()) {
+    return save.blackBox.repaired.length === blackBoxModules.length &&
+      route.sectors.length === sectors.length &&
+      journey.planets.length === planets.length &&
+      journey.scans.length === planets.length &&
+      snapshot.completeNodes === planets.length &&
+      snapshot.planetaryRelics === planets.length &&
+      snapshot.activeSeen === atlasRoster.length &&
+      snapshot.activeCaptured >= 8;
+  }
   function openJournal() {
+    refreshBlackBoxProgress();
     const logs = blackBoxModules.filter(module => save.blackBox.repaired.includes(module.id));
     const activeSeen = atlasRoster.filter(creature => save.seen.includes(creature.id)).length;
     const archivedSeen = legacySpecies.filter(creature => !activeCreatureIds.has(creature.id) && save.seen.includes(creature.id)).length;
     const progress = blackBoxModules.map(module => {
       const completed = save.blackBox.repaired.includes(module.id);
-      return `${module.name}: ${completed ? 10 : Math.min(save.materials[module.material], 10)}/10${completed ? " · ripristinato" : ""}`;
+      const cells = save.blackBox.cells[module.id].filter(Boolean).length;
+      return `${module.name}: ${cells}/9 celle · ${completed ? "decifrato" : `${save.blackBox.delivered[module.id]}/10 ${materialTypes[module.material].name} consegnati`}${save.blackBox.legacyRepaired.includes(module.id) ? " · vecchio log archiviato, non decifrato" : ""}`;
     });
-    const final = logs.length === blackBoxModules.length
+    const final = finalResearchComplete()
       ? "\n\nMESSAGGIO FINALE · L'universo non custodiva una risposta: era soltanto materia che fingeva di avere uno scopo.\n«Bellissimo. Ho riparato una scatola per scoprire che non gliene fregava un cazzo.»" : "";
     openDialog("ARCHIVIO DI BORDO", "Diario di bordo",
-      `L'universo è un backup entropico. La Scatola Nera conserva frammenti del passato.\n\n${progress.join("\n")}\n\nUniversi ${new Set(journey.systems.map(id => systemById.get(id).universe)).size}/2 · sistemi ${journey.systems.length}/${systems.length} · settori ${route.sectors.length}/${sectors.length} · pianeti ${journey.planets.length}/${planets.length} · corpi minori ${route.bodies.length}/${bodies.length}\nEchi ${journey.echoes.length}/${systems.length}: ${journey.echoes.map(id => systemById.get(id).name).join(", ") || "nessuno"}\nScansioni ${journey.scans.length}/${planets.length}: ${journey.scans.map(id => { const planet = planetById.get(id); return `${planet.name} (${planet.environment})`; }).join(", ") || "nessuna"}\nReliquie: ${allRelics.filter(item => save.relics.includes(item.id)).map(item => item.title).join(", ") || "nessuna"}\nCreature attive incontrate ${activeSeen}/${atlasRoster.length}${archivedSeen ? ` · ${archivedSeen} specie archiviate incontrate` : ""}: ${save.seen.filter(id => activeCreatureIds.has(id)).map(id => creatureById.get(id).name).join(", ") || "nessuna"}\nCatture ${save.creatures.length} totali (${save.creatures.filter(id => activeCreatureIds.has(id)).length} attive) · squadra ${save.team.length}/${MAX_TEAM} · capsule ${save.capsules}\n\nLOG SBLOCCATI\n${logs.length ? logs.map(module => module.log).join("\n\n") : "Nessun log decifrato."}${final}`);
+      `L'universo è un backup entropico. La Scatola Nera conserva frammenti del passato.\n\n${progress.join("\n")}\n\nUniversi ${new Set(journey.systems.map(id => systemById.get(id).universe)).size}/2 · sistemi ${journey.systems.length}/${systems.length} · settori ${route.sectors.length}/${sectors.length} · pianeti ${journey.planets.length}/${planets.length} · corpi minori ${route.bodies.length}/${bodies.length}\nEchi ${journey.echoes.length}/${systems.length}: ${journey.echoes.map(id => systemById.get(id).name).join(", ") || "nessuno"}\nScansioni ${journey.scans.length}/${planets.length}: ${journey.scans.map(id => { const planet = planetById.get(id); return `${planet.name} (${planet.environment})`; }).join(", ") || "nessuna"}\nReliquie: ${allRelics.filter(item => save.relics.includes(item.id)).map(item => item.title).join(", ") || "nessuna"}\nCreature attive incontrate ${activeSeen}/${atlasRoster.length}${archivedSeen ? ` · ${archivedSeen} specie archiviate incontrate` : ""}: ${save.seen.filter(id => activeCreatureIds.has(id)).map(id => creatureById.get(id).name).join(", ") || "nessuna"}\nCatture ${save.creatures.length} totali (${save.creatures.filter(id => activeCreatureIds.has(id)).length} attive) · squadra ${save.team.length}/${MAX_TEAM} · capsule ${save.capsules}\n\nLOG DECIFRATI\n${logs.length ? logs.map(module => module.log).join("\n\n") : "Nessun log accessibile: le risorse grezze non bastano a ricostruire il contesto."}${final}`);
     pcActions.className = "pc-actions hub-actions"; pcActions.hidden = false;
     pcActions.replaceChildren(pcButton("← MENU START", "hub:menu"));
   }
@@ -598,23 +698,89 @@
       bodies.filter(body => body.sector === sector.id).every(body => bodyStatus(body) === "completato") ? "completato" : "parziale";
   }
   function openMap() {
-    const lines = [];
-    for (const universe of ["Origine", "Specchio"]) {
-      const members = sectors.filter(sector => systemById.get(sector.system).universe === universe);
-      const statuses = members.map(sectorStatus);
-      const status = statuses.every(value => value === "inesplorato") ? "inesplorato" : statuses.every(value => value === "completato") ? "completato" : "parziale";
-      lines.push(`UNIVERSO ${universe.toUpperCase()} · ${status}`);
-      for (const sector of members) {
-        lines.push(`  ${sector.name} · ${sectorStatus(sector)} · zone ${new Set(route.sectorAreas[sector.id] || []).size}/16 · eco ${journey.echoes.includes(sector.system) ? "✓" : "—"}`);
-        for (const planet of planets.filter(item => item.sector === sector.id)) {
-          lines.push(`    Pianeta ${planet.name} (${planet.environment}) · ${planetStatus(planet)} · ${new Set(journey.planetAreas[planet.id] || []).size}/16`);
-        }
-        for (const body of bodies.filter(item => item.sector === sector.id)) lines.push(`    ${body.name} · ${bodyStatus(body)} · ${new Set(route.bodyAreas[body.id] || []).size}/16`);
+    mapPath = { universe: null, system: null, sector: null, selected: null };
+    openDialog("RETE DI SCOPERTA", "Mappa generale", "");
+    dialog.classList.add("map-mode");
+    document.getElementById("dialog-text").hidden = true;
+    mapView.hidden = false;
+    renderMap();
+  }
+  function mapStatus(kind, item) {
+    if (kind === "universe") {
+      const members = systems.filter(system => system.universe === item.name);
+      return members.every(system => journey.systems.includes(system.id)) ? "parziale" : journey.systems.some(system => members.some(member => member.id === system)) ? "parziale" : "inesplorato";
+    }
+    if (kind === "system") {
+      const members = sectors.filter(sector => sector.system === item.id);
+      if (!members.some(sector => journey.sectors.includes(sector.id))) return "inesplorato";
+      return members.every(sector => sectorStatus(sector) === "completato") ? "completato" : "parziale";
+    }
+    if (kind === "sector") return sectorStatus(item);
+    if (kind === "planet") return planetStatus(item);
+    return bodyStatus(item);
+  }
+  function mapNode(kind, item, action, status) {
+    const button = pcButton("", action);
+    button.className = `map-node status-${status}${mapPath.selected?.id === item.id ? " is-selected" : ""}`;
+    button.append(pcElement("span", "map-node-kind", kind.toUpperCase()),
+      pcElement("strong", "map-node-name", item.name),
+      pcElement("span", "map-node-state", status));
+    if (kind === "planet") button.append(pcElement("small", "map-node-meta", item.environment));
+    if (kind === "body") button.append(pcElement("small", "map-node-meta", item.type));
+    return button;
+  }
+  function renderMap() {
+    const mapItems = [];
+    const crumbs = pcElement("nav", "map-breadcrumbs");
+    crumbs.append(pcButton("UNIVERSI", "map:root"));
+    if (mapPath.universe) crumbs.append(pcButton(systemById.get(mapPath.system || systems.find(item => item.universe === mapPath.universe).id).universe, "map:universe-up"));
+    if (mapPath.system) crumbs.append(pcButton(systemById.get(mapPath.system).name, "map:system-up"));
+    if (mapPath.sector) crumbs.append(pcButton(sectorById.get(mapPath.sector).name, "map:sector-up"));
+    const network = pcElement("div", "map-network");
+    let heading;
+    if (mapPath.sector) {
+      heading = sectorById.get(mapPath.sector).name;
+      for (const item of planets.filter(entry => entry.sector === mapPath.sector)) {
+        mapItems.push(mapNode("planet", item, `map:select:planet:${item.id}`, planetStatus(item)));
+      }
+      for (const item of bodies.filter(entry => entry.sector === mapPath.sector)) {
+        mapItems.push(mapNode("body", item, `map:select:body:${item.id}`, bodyStatus(item)));
+      }
+    } else if (mapPath.system) {
+      heading = systemById.get(mapPath.system).name;
+      for (const item of sectors.filter(entry => entry.system === mapPath.system)) {
+        mapItems.push(mapNode("settore", item, `map:sector:${item.id}`, sectorStatus(item)));
+      }
+    } else if (mapPath.universe) {
+      heading = `UNIVERSO ${mapPath.universe.toUpperCase()}`;
+      for (const item of systems.filter(entry => entry.universe === mapPath.universe)) {
+        mapItems.push(mapNode("sistema", item, `map:system:${item.id}`, mapStatus("system", item)));
+      }
+    } else {
+      heading = "SCEGLI UN UNIVERSO";
+      for (const name of ["Origine", "Specchio"]) {
+        const item = { id: name, name };
+        mapItems.push(mapNode("universo", item, `map:universe:${name}`, mapStatus("universe", item)));
       }
     }
-    openDialog("RETE DI SCOPERTA", "Mappa generale", lines.join("\n"));
-    pcActions.className = "pc-actions hub-actions"; pcActions.hidden = false;
-    pcActions.replaceChildren(pcButton("← MENU START", "hub:menu"));
+    network.append(...mapItems);
+    const title = pcElement("h3", "map-level-title", heading);
+    const description = pcElement("p", "map-description", mapPath.sector
+      ? "Seleziona un pianeta, satellite o asteroide per consultarne la scoperta e tracciare una rotta."
+      : "Apri un livello della rete. Il buio non è assenza di contenuto: è solo ciò che non hai ancora mappato.");
+    const children = [crumbs, title, network, description];
+    if (mapPath.sector) {
+      const sector = sectorById.get(mapPath.sector);
+      children.push(pcButton(`IMPOSTA ROTTA AL TERMINALE · ${sector.name}`, `map:select:sector:${sector.id}`));
+    }
+    if (mapPath.selected) {
+      const target = mapPath.selected;
+      children.push(pcElement("p", "map-selection", `${target.label} · ${target.status} · ${sectorById.get(target.sector).name}`));
+      children.push(pcButton(`IMPOSTA ROTTA · ${target.label}`, "map:waypoint"));
+    }
+    children.push(pcButton("← MENU START", "hub:menu"));
+    mapView.replaceChildren(...children);
+    pcActions.hidden = true;
   }
   function openSettings() {
     openDialog("SISTEMA", "Impostazioni", "");
@@ -629,8 +795,12 @@
       music.setVolume(save.settings.volume); dirty = true; persist();
     });
     label.append(slider);
-    const info = pcElement("p", "settings-info", !audioFailed && (window.AudioContext || window.webkitAudioContext) ? "Musica ed effetti sonori sintetici." : "Audio non disponibile su questo dispositivo.");
-    pcActions.replaceChildren(toggle, musicToggle, label, info, pcButton("← MENU START", "hub:menu"));
+    const info = pcElement("p", "settings-info", `${!audioFailed && (window.AudioContext || window.webkitAudioContext) ? "Musica ed effetti sonori sintetici." : "Audio non disponibile su questo dispositivo."} · Dati persistenti v2${save.blackBox.legacyRepaired.length ? " · progressione precedente archiviata" : ""}.`);
+    const resetInfo = pcElement("p", "settings-info reset-warning", resetPending ? "Seconda conferma: il salvataggio locale verrà eliminato definitivamente." : "Una nuova partita cancella esplorazione, squadra e progressione salvate.");
+    const resetActions = resetPending
+      ? [pcButton("CONFERMA · CANCELLA E RIPARTI", "settings:reset:confirm"), pcButton("ANNULLA", "settings:reset:cancel")]
+      : [pcButton("RESET SALVATAGGIO / NUOVA PARTITA", "settings:reset:begin")];
+    pcActions.replaceChildren(toggle, musicToggle, label, info, resetInfo, ...resetActions, pcButton("← MENU START", "hub:menu"));
   }
   function pcElement(tag, className, text) {
     const element = document.createElement(tag);
@@ -642,36 +812,90 @@
     selectedModule = null;
     moduleBackdrop.hidden = true;
   }
+  function researchDiagram(module) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "research-plate-art");
+    svg.setAttribute("viewBox", "0 0 300 150");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `Diagramma cifrato: ${module.name}`);
+    const add = (tag, attributes) => {
+      const shape = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value);
+      svg.append(shape);
+    };
+    add("rect", { x: 8, y: 8, width: 284, height: 134, rx: 5, fill: "#071015", stroke: "#74b4a8", "stroke-width": 2 });
+    if (module.diagram === "stasis") {
+      add("path", { d: "M45 75h55l18-38 28 76 25-53 20 15h64", fill: "none", stroke: "#8cebd3", "stroke-width": 4 });
+      add("circle", { cx: 145, cy: 75, r: 42, fill: "none", stroke: "#d8ca86", "stroke-width": 2 });
+    } else if (module.diagram === "telemetry") {
+      add("path", { d: "M38 115 79 90 104 102 137 42 167 78 196 59 258 35", fill: "none", stroke: "#e5aa84", "stroke-width": 4 });
+      add("path", { d: "M38 35v80h220", fill: "none", stroke: "#81b4ae", "stroke-width": 2 });
+      for (const [cx, cy] of [[79,90],[137,42],[196,59],[258,35]]) add("circle", { cx, cy, r: 5, fill: "#f4d184" });
+    } else if (module.diagram === "optics") {
+      add("path", { d: "M60 112 150 25l90 87-89 16z M60 112l89 16 1-103 M150 25l1 103 89-16", fill: "none", stroke: "#a7e8ee", "stroke-width": 3 });
+      add("circle", { cx: 150, cy: 80, r: 24, fill: "none", stroke: "#d5a5ed", "stroke-width": 3 });
+    } else {
+      for (const [cx, cy] of [[68,48],[148,30],[228,52],[92,110],[190,108]]) add("circle", { cx, cy, r: 10, fill: "#d6c989", stroke: "#a1eee0", "stroke-width": 2 });
+      for (const d of ["M68 48 148 30 228 52 190 108 92 110z","M68 48 190 108","M148 30 92 110"]) add("path", { d, fill: "none", stroke: "#81c8be", "stroke-width": 2 });
+    }
+    return svg;
+  }
+  function researchGrid(module, cells) {
+    const grid = pcElement("div", `research-grid${cells.every(Boolean) ? " is-clear" : " is-noisy"}`);
+    grid.append(researchDiagram(module));
+    cells.forEach((revealed, index) => {
+      const cell = pcElement("span", `research-cell${revealed ? " is-revealed" : ""}`);
+      cell.setAttribute("aria-label", `Cella ${index + 1}: ${revealed ? "decifrata" : "rumore"}`);
+      grid.append(cell);
+    });
+    return grid;
+  }
   function renderModule() {
+    refreshBlackBoxProgress();
     const repaired = save.blackBox.repaired;
     const module = blackBoxModules.find(entry => entry.id === selectedModule);
     const content = [];
     if (!module) {
       document.getElementById("module-title").textContent = "Scatola Nera";
-      content.push(pcElement("p", "module-copy", `Decifrazione: ${repaired.length}/${blackBoxModules.length} moduli ripristinati.`));
+      content.push(pcElement("p", "module-copy", `Ricerca contestuale: ${repaired.length}/${blackBoxModules.length} macro-moduli. Le quattro materie prime non sono una chiave universale; servono scansioni, reperti e osservazioni biologiche.`));
+      for (const entry of blackBoxModules) {
+        const cells = save.blackBox.cells[entry.id].filter(Boolean).length;
+        content.push(pcElement("p", "module-copy", `${entry.name} · ${cells}/9 settori informativi${save.blackBox.legacyRepaired.includes(entry.id) ? " · vecchio completamento archiviato, non decifrato" : ""}`));
+      }
       const logs = blackBoxModules.filter(entry => repaired.includes(entry.id));
       content.push(pcElement("h4", "", "LOG SBLOCCATI"));
       if (!logs.length) content.push(pcElement("p", "module-copy", "Nessun log ripristinato. La scatola nera tace, con la grazia di un cadavere."));
       for (const entry of logs) content.push(pcElement("p", "module-log", entry.log));
-      if (repaired.length === blackBoxModules.length) {
+      if (finalResearchComplete()) {
         content.push(pcElement("h4", "", "MESSAGGIO FINALE"));
         content.push(pcElement("p", "module-log", "L'universo non custodiva una risposta: era soltanto materia che fingeva di avere uno scopo.\n\n«Bellissimo. Ho riparato una scatola per scoprire che non gliene fregava un cazzo.»"));
+      } else {
+        const snapshot = researchSnapshot();
+        content.push(pcElement("h4", "", "RICERCA COSMOLOGICA"));
+        content.push(pcElement("p", "module-copy", `Settori ${route.sectors.length}/${sectors.length} · pianeti ${journey.planets.length}/${planets.length} · scansioni ${journey.scans.length}/${planets.length} · depositi estratti ${snapshot.completeNodes}/${planets.length} · reperti ${snapshot.planetaryRelics}/${planets.length} · Atlante ${snapshot.activeSeen}/${atlasRoster.length} · catture ${snapshot.activeCaptured}/8.`));
       }
     } else {
       const material = materialTypes[module.material];
       const complete = repaired.includes(module.id);
-      const progress = complete ? 10 : Math.min(save.materials[module.material], 10);
+      const cells = save.blackBox.cells[module.id];
+      const delivered = save.blackBox.delivered[module.id];
       document.getElementById("module-title").textContent = module.name;
       content.push(pcElement("p", "module-category", material.category));
-      content.push(pcElement("p", "module-copy", `${material.name} · ${material.lore}.\nDisponibili: ${save.materials[module.material]} · ${complete ? "Ripristinato" : "Danneggiato"}: ${progress}/10`));
+      content.push(pcElement("p", "module-copy", `${material.name} · ${material.lore}.\nRarità: ${material.rarity} · disponibili: ${save.materials[module.material]} · consegnati al modulo: ${delivered}/10 · celle scoperte: ${cells.filter(Boolean).length}/9`));
       content.push(pcElement("p", "module-reaction", `PILOTA · «${material.reaction}»`));
       const meter = pcElement("div", "module-meter");
-      meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", `Ripristino ${module.name}`);
-      meter.setAttribute("aria-valuemin", "0"); meter.setAttribute("aria-valuemax", "10"); meter.setAttribute("aria-valuenow", String(progress));
-      const fill = pcElement("span", "module-meter-fill"); fill.style.width = `${progress * 10}%`; meter.append(fill); content.push(meter);
-      content.push(pcButton(complete ? "MODULO RIPRISTINATO" : `RIPRISTINA · 10 ${material.name}`, `repair:${module.id}`, complete || save.materials[module.material] < 10));
+      meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", `Ricerca ${module.name}`);
+      meter.setAttribute("aria-valuemin", "0"); meter.setAttribute("aria-valuemax", "9"); meter.setAttribute("aria-valuenow", String(cells.filter(Boolean).length));
+      const fill = pcElement("span", "module-meter-fill"); fill.style.width = `${cells.filter(Boolean).length / 9 * 100}%`; meter.append(fill); content.push(meter);
+      content.push(researchGrid(module, cells));
+      const nextTotal = [2, 4, 6, 10].find(total => total > delivered);
+      const nextAmount = nextTotal === undefined ? 0 : nextTotal - delivered;
+      content.push(pcButton(complete ? "9/9 · MODULO DECIFRATO" : `CONSEGNA ${nextAmount} · ${material.name.toUpperCase()}`, `deliver:${module.id}`, complete || nextAmount === 0 || save.materials[module.material] < nextAmount));
+      const snapshot = researchSnapshot();
+      const scanProgress = Object.entries(module.scan).map(([environment, count]) => `${snapshot.scannedEnvironments.filter(item => item === environment).length}/${count} ${environment}`).join(" · ");
+      content.push(pcElement("p", "module-copy", `Componenti: scansioni ${scanProgress} · estrazioni ${snapshot.completeNodes}/${module.nodes} · reliquie ${snapshot.planetaryRelics}/${module.relics} · Atlante ${snapshot.activeSeen}/${module.seen} · catture ${snapshot.activeCaptured}/${module.captures}.`));
       content.push(pcElement("h4", "", "LOG DEL MODULO"));
-      content.push(pcElement("p", "module-log", complete ? module.log : "Dati frammentati. Ripristina il modulo per decifrare il log."));
+      content.push(pcElement("p", "module-log", complete ? module.log : "Dati frammentati. Il diagramma resta disturbato e il log è sigillato finché tutte le nove celle non coincidono."));
       const upgrades = shipUpgrades.filter(upgrade => Object.prototype.hasOwnProperty.call(upgrade.cost, module.material));
       if (upgrades.length) content.push(pcElement("h4", "", "RIMAPPATURA · POTENZIAMENTI"));
       for (const upgrade of upgrades) {
@@ -707,15 +931,16 @@
     const symbols = ["⬡", "⌁", "◇", "✦"];
     blackBoxModules.forEach((module, index) => {
       const complete = save.blackBox.repaired.includes(module.id);
+      const revealed = save.blackBox.cells[module.id].filter(Boolean).length;
       const button = pcButton("", `module:${module.id}`);
       button.className = `pc-node node-${module.id}${complete ? " is-active" : ""}`;
       button.append(pcElement("span", "node-icon", symbols[index]), pcElement("strong", "", module.name),
         pcElement("small", "node-category", materialTypes[module.material].category),
-        pcElement("small", "", complete ? "AGGANCIATO · 10/10" : `${Math.min(save.materials[module.material], 10)}/10 · DANNEGGIATO`));
+        pcElement("small", "", `${revealed}/9 CELLE${complete ? " · DECIFRATO" : " · IN RICERCA"}`));
       board.append(button);
     });
     const core = pcButton("", "core"); core.className = "pc-core";
-    core.append(pcElement("strong", "", "SCATOLA NERA"), pcElement("small", "", `${save.blackBox.repaired.length}/4 · DECIFRATI`));
+    core.append(pcElement("strong", "", "SCATOLA NERA"), pcElement("small", "", `${save.blackBox.repaired.length}/4 · MACRO-MODULI`));
     board.append(core);
     return board;
   }
@@ -759,6 +984,49 @@
     if (action === "hub:map") { openMap(); return; }
     if (action === "hub:settings") { openSettings(); return; }
     if (action === "hub:inventory") { openInventory(); return; }
+    if (action === "settings:reset:begin") { resetPending = true; openSettings(); return; }
+    if (action === "settings:reset:cancel") { resetPending = false; openSettings(); return; }
+    if (action === "settings:reset:confirm") {
+      try {
+        localStorage.removeItem(SAVE_KEY);
+        if (window.location && typeof window.location.reload === "function") window.location.reload();
+        else warning("Salvataggio eliminato. Ricarica la pagina per iniziare una nuova partita.");
+      } catch (_) {
+        warning("Impossibile eliminare il salvataggio da questo dispositivo.");
+      }
+      return;
+    }
+    if (action === "map:root") { mapPath = { universe: null, system: null, sector: null, selected: null }; renderMap(); return; }
+    if (action === "map:universe-up") { mapPath.system = null; mapPath.sector = null; mapPath.selected = null; renderMap(); return; }
+    if (action === "map:system-up") { mapPath.sector = null; mapPath.selected = null; renderMap(); return; }
+    if (action === "map:sector-up") { mapPath.selected = null; renderMap(); return; }
+    if (action.startsWith("map:universe:")) {
+      mapPath = { universe: action.slice(13), system: null, sector: null, selected: null }; renderMap(); return;
+    }
+    if (action.startsWith("map:system:")) {
+      mapPath.system = action.slice(11); mapPath.sector = null; mapPath.selected = null; renderMap(); return;
+    }
+    if (action.startsWith("map:sector:")) {
+      mapPath.sector = action.slice(11); mapPath.selected = null; renderMap(); return;
+    }
+    if (action.startsWith("map:select:")) {
+      const [kind, ...idParts] = action.slice("map:select:".length).split(":");
+      const id = idParts.join(":");
+      const item = kind === "planet" ? planetById.get(id) : kind === "body" ? bodyById.get(id) : sectorById.get(id);
+      if (!item) return;
+      mapPath.selected = {
+        id: item.id, kind, label: item.name, sector: kind === "planet" || kind === "body" ? item.sector : item.id,
+        x: kind === "sector" ? sectorTerminal.x : item.x, y: kind === "sector" ? sectorTerminal.y : item.y,
+        status: mapStatus(kind, item)
+      };
+      renderMap(); return;
+    }
+    if (action === "map:waypoint" && mapPath.selected) {
+      route.waypoint = { ...mapPath.selected };
+      dirty = true; persist(); updateWaypointIndicator(); closeDialog(); sound(620);
+      flash(`ROTTA IMPOSTATA · ${route.waypoint.label}`);
+      return;
+    }
     if ((action === "transit:confirm" && pendingTransit !== null || action.startsWith("sector:")) && save.world === "space") {
       const destination = action === "transit:confirm" ? pendingTransit : action.slice(7);
       const target = sectorById.get(destination);
@@ -792,10 +1060,15 @@
     if (action.startsWith("atlas:")) { showAtlasEntry(action.slice(6)); return; }
     if (action === "craft" && canAfford({ polymer: 1, metal: 1 })) {
       spend({ polymer: 1, metal: 1 }); save.capsules++;
-    } else if (action.startsWith("repair:")) {
-      const module = blackBoxModules.find(entry => entry.id === action.slice(7));
-      if (module && !save.blackBox.repaired.includes(module.id) && save.materials[module.material] >= 10) {
-        save.materials[module.material] -= 10; save.blackBox.repaired.push(module.id);
+    } else if (action.startsWith("deliver:")) {
+      const module = blackBoxModules.find(entry => entry.id === action.slice(8));
+      const delivered = module ? save.blackBox.delivered[module.id] : 10;
+      const nextTotal = [2, 4, 6, 10].find(total => total > delivered);
+      const amount = nextTotal === undefined ? 0 : nextTotal - delivered;
+      if (module && !save.blackBox.repaired.includes(module.id) && amount > 0 && save.materials[module.material] >= amount) {
+        save.materials[module.material] -= amount;
+        save.blackBox.delivered[module.id] += amount;
+        refreshBlackBoxProgress();
       }
     } else if (action.startsWith("upgrade:")) {
       const upgrade = shipUpgrades.find(entry => entry.id === action.slice(8));
@@ -929,7 +1202,7 @@
   function startBattle(creature) {
     if (dialogOpen || save.creatures.includes(creature.id)) return;
     sound(430);
-    if (!save.seen.includes(creature.id)) { save.seen.push(creature.id); dirty = true; persist(); }
+    if (!save.seen.includes(creature.id)) { save.seen.push(creature.id); dirty = true; refreshBlackBoxProgress(); persist(); }
     resetJoystick(); resetDialogScroll(); bullets = []; blockFire = true; dialogOpen = true; battleView = true; dialog.hidden = false; pcActions.hidden = false; dialog.classList.add("battle-mode");
     document.getElementById("dialog-close").hidden = true;
     const teamHp = Object.fromEntries(save.team.map(id => [id, creatureById.get(id).hp || 80]));
@@ -976,7 +1249,7 @@
       if (save.capsules < 1) { renderBattle("Capsule esaurite. Fabbricane una nel PC con idrogel e frammenti di scafo."); return; }
       save.capsules--; save.creatures.push(creature.id);
       if (save.team.length < MAX_TEAM) save.team.push(creature.id);
-      dirty = true; persist(); updateHud(); battle = null;
+      dirty = true; refreshBlackBoxProgress(); persist(); updateHud(); battle = null;
       openDialog("CATTURA RIUSCITA", creature.name, `${creature.lore.replace(/\.$/, "")}.\n\n«${creature.reaction}»\n\n${save.team.includes(creature.id) ? "Assegnata alla squadra attiva." : "Trasferita nell'hangar."}`);
       return;
     }
@@ -1058,7 +1331,7 @@
       flash("ECO DI BACKUP · Segnale archiviato. L'originale? Fottuto."); return;
     }
     if (item.kind === "scan") {
-      journey.scans.push(journey.planet); dirty = true; persist(); updateHud();
+      journey.scans.push(journey.planet); dirty = true; refreshBlackBoxProgress(); persist(); updateHud();
       flash(`SONDA · Ambiente ${planetById.get(journey.planet).environment} archiviato.`); return;
     }
     if (item.kind === "node") {
@@ -1078,10 +1351,10 @@
         const material = blackBoxModules[planets.findIndex(entry => entry.id === journey.planet) % blackBoxModules.length].material;
         openDialog("RELIQUIA RARA · ESTRAZIONE", relic.title, `${relic.text}\n\n${stage === 2 ? "Archivio recuperato dal deposito già estratto." : `+2 ${materialTypes[material].name} · materiale raro estratto.`}`);
       }
-      dirty = true; persist(); updateHud(); return;
+      dirty = true; refreshBlackBoxProgress(); persist(); updateHud(); return;
     }
     if (item.kind === "relic") {
-      save.relics.push(item.id); dirty = true; persist(); updateHud();
+      save.relics.push(item.id); dirty = true; refreshBlackBoxProgress(); persist(); updateHud();
       openDialog("RELIQUIA TROVATA", item.title, item.text + "\n\nIn stiva. La sua funzione resta un mistero, come il motivo per cui mi porto dietro questa roba.");
     }
     if (item.kind === "planet" || item.kind === "body" || item.kind === "ship") {
@@ -1211,6 +1484,16 @@
     else if (musicUnlocked && save.settings.music) music.start("main");
   });
   window.addEventListener("pagehide", persist);
+  minimap.addEventListener("click", () => {
+    minimapCompact = !minimapCompact;
+    if (minimapCompact) minimap.classList.add("is-compact"); else minimap.classList.remove("is-compact");
+    minimap.setAttribute("aria-label", `Mappa ${minimapCompact ? "ridotta" : "ingrandita"}; tocca per ${minimapCompact ? "ingrandirla" : "ridurla"}`);
+  });
+  minimap.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    minimap.click();
+  });
 
   function burst(x, y, color) {
     for (let i = 0; i < 12; i++) {
@@ -1248,6 +1531,12 @@
       const marker = document.getElementById("map-player");
       if (marker) { marker.style.left = `${(save.player.x % CELL) / CELL * 100}%`; marker.style.top = `${(save.player.y % CELL) / CELL * 100}%`; }
     }
+    if (route.waypoint && save.world === "space" && route.sector === route.waypoint.sector &&
+        Math.hypot(save.player.x - route.waypoint.x, save.player.y - route.waypoint.y) <= 90) {
+      const reached = route.waypoint.label;
+      route.waypoint = null; dirty = true; persist(); updateWaypointIndicator();
+      flash(`WAYPOINT RAGGIUNTO · ${reached}`);
+    } else updateWaypointIndicator();
     const item = nearbyInteraction();
     interaction.hidden = !item;
     if (item) interaction.textContent = item.kind === "creature"
