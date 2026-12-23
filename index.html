@@ -6,34 +6,41 @@
   <meta name="theme-color" content="#071827">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Un'avventura arcade spaziale a tutto schermo.">
+  <meta name="description" content="Un'avventura RPG spaziale a tutto schermo.">
   <title>Cosmo Pixel — avventura spaziale</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23071827'/%3E%3Cpath d='M16 3 25 24 16 21 7 24Z' fill='%235fe5eb'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=20261223-4">
+  <link rel="stylesheet" href="style.css?v=20261223-5">
 </head>
 <body>
   <main class="game" aria-label="Gioco spaziale Cosmo Pixel">
     <canvas id="game" aria-label="Campo di gioco spaziale"></canvas>
 
     <header class="hud">
-      <div class="brand"><span class="brand-icon">✦</span><span>COSMO <b>PIXEL</b><small>SPACE ADVENTURE</small></span></div>
+      <div class="brand"><span class="brand-icon">✦</span><span>COSMO <b>PIXEL</b><small id="location">UNIVERSO</small></span></div>
       <div class="stats" aria-live="polite">
-        <div><small>PUNTI</small><strong id="score">00000</strong></div>
-        <div><small>VITE</small><strong id="lives" aria-label="3 vite">♥ ♥ ♥</strong></div>
+        <div><small>UNIVERSO</small><strong id="space-progress">0%</strong></div>
+        <div><small>VERDALIA</small><strong id="planet-progress">0%</strong></div>
       </div>
       <div class="menu-buttons">
-        <button data-control="select" id="sound" aria-label="Disattiva audio" title="Audio">♫<span>SELECT</span></button>
+        <button data-control="select" aria-label="Apri inventario" title="Inventario">▣<span>SELECT</span></button>
         <button data-control="start" aria-label="Inizia o metti in pausa" title="Pausa">Ⅱ<span>START</span></button>
       </div>
     </header>
+
+    <div class="world-info"><div id="area-name">SETTORE DI PARTENZA</div><div class="minimap" id="minimap" aria-label="Mappa delle aree esplorate"></div></div>
+    <div class="notice" id="notice" role="status" hidden></div>
+    <div class="interaction" id="interaction" hidden></div>
+    <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog-card"><span class="dialog-kicker" id="dialog-kicker">DIARIO DI BORDO</span><h2 id="dialog-title"></h2><p id="dialog-text"></p><button class="dialog-close" data-control="a">A · CHIUDI</button></div>
+    </div>
 
     <section class="overlay" id="overlay" aria-live="polite">
       <div class="intro">
         <div class="intro-kicker">✦ &nbsp; ALLACCIA LE CINTURE &nbsp; ✦</div>
         <h1 id="overlay-title">PRONTO AL <span>DECOLLO?</span></h1>
-        <p id="overlay-description">Attraversa l'universo, schiva gli asteroidi e difendi la galassia!</p>
+        <p id="overlay-description">Esplora l'universo, atterra su Verdalia e scopri cosa nasconde. Premi A vicino ai cartelli e ai pianeti!</p>
         <button class="launch" data-control="start" id="launch">INIZIA LA MISSIONE <span>➜</span></button>
-        <p class="intro-help">LEVETTA PER MUOVERTI <i>•</i> A PER SPARARE <i>•</i> B PER LO SCATTO</p>
+        <p class="intro-help">LEVETTA PER MUOVERTI <i>•</i> A PER INTERAGIRE O SPARARE <i>•</i> SELECT PER L'INVENTARIO</p>
       </div>
     </section>
 
@@ -45,10 +52,10 @@
       </div>
       <div class="action-buttons">
         <div class="action-wrap"><button class="action boost" data-control="b" aria-label="B, scatto">B</button><span>SCATTO</span></div>
-        <div class="action-wrap"><button class="action fire" data-control="a" aria-label="A, spara">A</button><span>SPARA</span></div>
+        <div class="action-wrap"><button class="action fire" data-control="a" aria-label="A, interagisci o spara">A</button><span>AZIONE</span></div>
       </div>
     </div>
   </main>
-  <script src="game.js?v=20261223-4"></script>
+  <script src="game.js?v=20261223-5"></script>
 </body>
 </html>
