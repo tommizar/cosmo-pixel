@@ -13,3 +13,5 @@ Un'avventura arcade spaziale a colori e a tutto schermo, giocabile nel browser a
 Distruggi asteroidi e nemici, evita le collisioni e prova a battere il tuo record. Su computer puoi usare le frecce o WASD, Z per A, X per B, Invio per START e Maiusc per SELECT.
 
 Il gioco è statico: apri `index.html` in un browser oppure pubblica la cartella su GitHub Pages. Su iPhone puoi anche aggiungerlo alla schermata Home dal menu Condividi di Safari.
+
+Quando si modificano `style.css` o `game.js`, aggiornare il relativo parametro `v` in `index.html` per evitare che i browser riutilizzino versioni precedenti dei file.
