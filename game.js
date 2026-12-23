@@ -23,7 +23,7 @@
     { x: 860, y: 1130, title: "Verdalia · zona di atterraggio", text: "Biosfera temperata con flora fotoluminescente e depositi di silicati; le emissioni non risultano letali. «Non letali» non significa commestibili: se quel muschio mi lecca, gli sparo in faccia." },
     { x: 420, y: 480, title: "Discarica Puzzolente", text: "Distretto di decomposizione entropica: i residui organici attraversano un ciclo di volatilizzazione metanogenica permanente. Piuttosto che attraversare questa fogna, mi siedo sul palo e giro l'universo col cartello in culo." },
     { x: 1510, y: 500, title: "Foresta Frizzante", text: "Flora fotosintetica a luminescenza intermittente e sacche gassose in simbiosi microbica. La foresta respira, brilla e scoreggia: finalmente qualcuno che capisce l'accoglienza." },
-    { x: 1470, y: 1530, title: "Palude Appiccicosa", text: "Fango colloidale ricco di polimeri organici: ogni passo produce una risonanza viscosa misurabile. Il pianeta prova a inghiottirmi senza chiedere il consenso al mio portafoglio." }
+    { x: 1470, y: 1530, title: "Palude Appiccicosa", text: "Fango colloidale ricco di polimeri organici: ogni passo produce una risonanza viscosa misurabile. Se vuole il mio culo, almeno che paghi la tariffa notturna." }
   ];
   const relics = [
     { id: "relic-troll", x: 1430, y: 1450, title: "Biopolimero Trollide", text: "Biopolimero quantistico non classificato: la matrice proteica conserva tracce di una biosfera extradimensionale.\n\nMmm. Caccole di Troll. Che schifo: le metto in stiva e faccio finta di non averle annusate." },
