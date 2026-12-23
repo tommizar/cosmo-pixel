@@ -9,7 +9,7 @@
   <meta name="description" content="RPG spaziale: ripara la Scatola Nera, cattura fauna aliena e rimappa i dati del passato.">
   <title>Cosmo Pixel — avventura spaziale</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23071827'/%3E%3Cpath d='M16 3 25 24 16 21 7 24Z' fill='%235fe5eb'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=20260322-20">
+  <link rel="stylesheet" href="style.css?v=20261223-21">
 </head>
 <body>
   <main class="game" aria-label="Gioco spaziale Cosmo Pixel">
@@ -31,7 +31,7 @@
       <div class="dialog-card">
         <span class="dialog-kicker" id="dialog-kicker">DIARIO DI BORDO</span><h2 id="dialog-title"></h2>
         <section class="battle-scene" id="battle-scene" aria-label="Campo di duello" hidden>
-          <div class="battle-status opponent-status"><strong id="opponent-name"></strong><small id="opponent-level">LV 01</small><span class="battle-hp-label">HP</span><span class="battle-hp-track"><i id="opponent-hp"></i></span><span class="battle-hp-value" id="opponent-hp-value"></span></div>
+          <div class="battle-status opponent-status"><strong id="opponent-name"></strong><small id="opponent-level">LV 01</small><span id="opponent-owned" class="opponent-owned" aria-label="Specie già catturata" hidden>🚀</span><span class="battle-hp-label">HP</span><span class="battle-hp-track"><i id="opponent-hp"></i></span><span class="battle-hp-value" id="opponent-hp-value"></span></div>
           <img class="battle-sprite opponent-sprite" id="opponent-sprite" alt="">
           <div class="battle-status player-status"><strong id="player-name"></strong><small id="player-level">LV 01</small><span class="battle-hp-label">HP</span><span class="battle-hp-track"><i id="player-hp"></i></span><span class="battle-hp-value" id="player-hp-value"></span></div>
           <img class="battle-sprite player-sprite" id="player-sprite" alt="">
@@ -73,8 +73,8 @@
       </div>
     </div>
   </main>
-  <script src="music.js?v=20260322-12"></script>
-  <script src="dialogue.js?v=20261223-2"></script>
-  <script src="game.js?v=20260322-20"></script>
+  <script src="music.js?v=20261223-13"></script>
+  <script src="dialogue.js?v=20261223-3"></script>
+  <script src="game.js?v=20261223-21"></script>
 </body>
 </html>

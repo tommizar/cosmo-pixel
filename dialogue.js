@@ -27,6 +27,10 @@
       Sabotatore: "Questo ha già puntato il registro di sistema. Sparagli prima che faccia danni."
     }),
     defaultIntroLine: "Che razza di bestia è questa??",
+    battleEscape: Object.freeze({
+      success: Object.freeze(["Meglio squagliarsela."]),
+      failure: Object.freeze(["Niente da fare: ha agganciato il vettore e ci ha tagliato la strada."])
+    }),
     contextualReactions: Object.freeze({
       accogliente: Object.freeze([
         "Simulazione troppo pulita: puzza di rendering pagato e di cazzate ontologiche.",

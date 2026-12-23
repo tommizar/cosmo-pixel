@@ -114,11 +114,34 @@
     art: "M36 17Q22 12 23 3q10 3 14 12Q42 3 52 4q-1 10-12 15l6 9q13-9 20 1-7 18-21 20l-5 12-6-10Q19 54 12 41q5-12 18-12z"
   };
   creatureSpecies.push(nyxie);
+  const battleTypes = {
+    nakrion:"ombra", varkhel:"metallo", aurexis:"luce", dromm:"metallo", ishkara:"ombra",
+    ooblith:"fluido", nivorath:"fluido", velum:"luce", grumoth:"ombra", thessyr:"metallo",
+    khepruun:"metallo", zalmyr:"ombra", veli:"luce", troll:"fluido",
+    lume:"luce", ronzio:"ombra", scoria:"metallo", cuspide:"fluido", marea:"fluido", ferrite:"metallo", nyxie_0:"luce"
+  };
+  const battleProfiles = {
+    ombra: { atk: 29, def: 20, spd: 24, heal: "Ricomposizione d'ombra", guard: "Velo di fase" },
+    metallo: { atk: 27, def: 30, spd: 14, heal: "Autoriparazione", guard: "Scudo di scorie" },
+    luce: { atk: 25, def: 20, spd: 27, heal: "Sintesi fotonica", guard: "Schermo prismatico" },
+    fluido: { atk: 23, def: 24, spd: 21, heal: "Rigenerazione osmotica", guard: "Membrana di stasi" }
+  };
   for (const creature of [...atlasSpecies, ...legacySpecies]) {
     creature.level = Math.max(1, Math.ceil(creature.hp / 100));
     creature.speed = 10;
   }
   atlasSpecies.find(creature => creature.id === "aurexis").speed = 13;
+  for (const creature of [...atlasSpecies, ...legacySpecies, nyxie]) {
+    creature.type = battleTypes[creature.id];
+    const profile = battleProfiles[creature.type];
+    creature.atk = profile.atk; creature.def = profile.def; creature.spd = profile.spd + (creature.speed - 10);
+    creature.moves = [
+      { name: creature.move, type: creature.type, effect: "damage", power: creature.id === NYXIE_ID ? 20 : 32, nonlethal: creature.id === NYXIE_ID },
+      { name: creature.secondary, type: creature.type, effect: "confuse" },
+      { name: profile.heal, type: creature.type, effect: "heal", fraction: .25 },
+      { name: profile.guard, type: creature.type, effect: "guard" }
+    ];
+  }
   const speciesArchive = [...atlasSpecies, ...legacySpecies];
   const activeCreatureIds = new Set([...atlasSpecies.map(creature => creature.id), "veli", "troll"]);
   const atlasRoster = speciesArchive.filter(creature => activeCreatureIds.has(creature.id));
@@ -414,7 +437,7 @@
     if (save.world !== "planet") return [];
     const id = planetById.get(journey.planet).creature;
     const creature = creatures.find(item => item.id === id);
-    if (!creature || !activeCreatureIds.has(id) || save.creatures.includes(id)) return [];
+    if (!creature || !activeCreatureIds.has(id)) return [];
     return [journey.planet === "verdalia" ? creature : { ...creature, x: 1250, y: 1660 }];
   }
   const anomaly = { x: 1000, y: 280 };
@@ -1545,8 +1568,8 @@
     document.getElementById("dialog-title").textContent = creature.name;
     const location = save.creatures.includes(id) ? (save.team.includes(id) ? "Squadra attiva" : "Hangar") : "Incontrata";
     document.getElementById("dialog-text").textContent = id === NYXIE_ID
-      ? `ID: ${NYXIE_ID} · NON CATTURABILE · SLOT 1 FISSO\n${creature.form}\n\nRuolo: ${creature.role}\nHP base: ${creature.hp} · cattura: —\nMossa firma: ${creature.move}\nMossa secondaria: ${creature.secondary}\nDebolezza: ${creature.weakness}\nBonus passivo: ${creature.bonusText}\n\n${creature.lore}\n«${creature.reaction}»`
-      : `${location} · ${creature.habitat}\n${creature.form}\n\nRuolo: ${creature.role}\nHP base: ${creature.hp} · cattura: 1–${creature.threshold} HP\nMossa firma: ${creature.move}\nMossa secondaria: ${creature.secondary}\nDebolezza: ${creature.weakness}\nBonus attivo: ${creature.bonusText}\n\nATLANTE · ${creature.lore}\n\n«${creature.reaction}»`;
+      ? `ID: ${NYXIE_ID} · NON CATTURABILE · SLOT 1 FISSO\n${creature.form}\n\nRuolo: ${creature.role}\nHP base: ${creature.hp} · cattura: —\nATK ${creature.atk} · DEF ${creature.def} · SPD ${creature.spd} · ${creature.type}\nMosse: ${creature.moves.map(move => move.name).join(" / ")}\nDebolezza: ${creature.weakness}\nBonus passivo: ${creature.bonusText}\n\n${creature.lore}\n«${creature.reaction}»`
+      : `${location} · ${creature.habitat}\n${creature.form}\n\nRuolo: ${creature.role}\nHP base: ${creature.hp} · cattura: 1–${creature.threshold} HP\nATK ${creature.atk} · DEF ${creature.def} · SPD ${creature.spd} · ${creature.type}\nMosse: ${creature.moves.map(move => move.name).join(" / ")}\nDebolezza: ${creature.weakness}\nBonus attivo: ${creature.bonusText}\n\nATLANTE · ${creature.lore}\n\n«${creature.reaction}»`;
     pcActions.className = "pc-actions";
     const portrait = document.createElement("div");
     portrait.className = "atlas-portrait"; portrait.innerHTML = creatureArt(creature, true);
@@ -1576,14 +1599,17 @@
     return button;
   }
   function moveBattleFocus(direction) {
+    if (!battle || battle.bus.busy) return;
     if (!battleActionButtons.length) return;
-    battleActionIndex = (battleActionIndex + direction + battleActionButtons.length) % battleActionButtons.length;
+    do { battleActionIndex = (battleActionIndex + direction + battleActionButtons.length) % battleActionButtons.length; }
+    while (battleActionButtons[battleActionIndex].disabled);
     battleActionButtons.forEach((button, index) => {
       button.classList.remove("is-focused");
       if (index === battleActionIndex) button.classList.add("is-focused");
     });
   }
   function activateBattleFocus() {
+    if (!battle || battle.bus.busy) return;
     const button = battleActionButtons[battleActionIndex];
     if (button && !button.disabled) button.click();
   }
@@ -1604,6 +1630,7 @@
     battleScene.dataset.turn = battle.turnOwner;
     document.getElementById("battle-turn").textContent = battle.turnOwner === "player" ? "TURNO · ALLEATO" : "TURNO · OSTILE";
     document.getElementById("opponent-name").textContent = creature.name;
+    document.getElementById("opponent-owned").hidden = !save.creatures.includes(creature.id);
     document.getElementById("opponent-level").textContent = `LV ${String(creature.level).padStart(2, "0")}`;
     document.getElementById("opponent-hp-value").textContent = `${battle.hp}/${creature.maxHp}`;
     opponentHp.style.width = `${Math.max(0, battle.hp / creature.maxHp * 100)}%`;
@@ -1627,27 +1654,35 @@
     const allyStatus = fighter
       ? `In campo: ${fighter.name} · ${battle.teamHp[fighter.id]}/${fighter.hp || 80} HP`
       : `Nave: ${battle.shipHp}/100 HP`;
-    document.getElementById("dialog-text").textContent = `${message}\n\n${creature.name}: ${battle.hp}/${creature.maxHp} HP\n${allyStatus}\nSoglia di cattura: 1–${threshold} HP · Capsule: ${save.capsules}\nDebolezza: ${creature.weakness || "impulso di stasi"}${battle.window ? " · FINESTRA APERTA" : " · attendi la mossa firma"}`;
+    document.getElementById("dialog-text").textContent = `${message}\n${creature.name}: ${battle.hp}/${creature.maxHp} HP · ${creature.type}${battle.bus.enemyConfused ? " · CONFUSO" : ""}\n${allyStatus}${battle.bus.allyConfused ? " · CONFUSO" : ""}\nCattura: 1–${threshold} HP · Capsule: ${save.capsules}`;
     const actions = [];
-    if (captureConfirmPending) {
+    if (battle.bus.busy) {
+      battleActionButtons = []; pcActions.replaceChildren(); return;
+    } else if (captureConfirmPending) {
       actions.push(battleButton("A · CONFERMA CAPSULA", "capture:confirm", 0));
       actions.push(battleButton("B · ANNULLA", "capture:cancel", 1));
       battleActionIndex = Math.min(battleActionIndex, 1);
-    } else {
-      actions.push(battleButton("ATTACCO", "attack", 0));
-      actions.push(battleButton("IMPULSO", "weak", 1));
-      actions.push(battleButton("CAPSULA", "capture", 2));
-      actions.push(battleButton("FUGA", "flee", 3));
+    } else if (battle.bus.menu === "moves") {
+      fighter.moves.forEach((move, index) => {
+        const detail = move.effect === "damage" ? `POT ${move.power}${move.nonlethal ? " · NON KO" : ""}` : move.effect === "confuse" ? "CONFUSIONE · 2 TURNI" : move.effect === "heal" ? "HP +25%" : "PROTEZIONE −50%";
+        actions.push(battleButton(`${move.name} · ${move.type} · ${detail}`, `move:${index}`, index));
+      });
+    } else if (battle.bus.menu === "bag") {
+      actions.push(battleButton(`CAPSULA · ${save.capsules}`, "capture", 0));
+      const reserved = battleButton("OGGETTI TATTICI · BLOCCATI", "reserved", 1);
+      reserved.disabled = true; actions.push(reserved);
       for (const id of save.team) if (id !== battle.fighter && battle.teamHp[id] > 0) {
         actions.push(battleButton(`CAMBIA · ${creatureById.get(id).name} (${battle.teamHp[id]} HP)`, `switch:${id}`, actions.length));
       }
-      battleActionIndex = Math.min(battleActionIndex, actions.length - 1);
+    } else {
+      actions.push(battleButton("LOTTA", "fight", 0), battleButton("STIVA", "bag", 1), battleButton("FUGGI", "flee", 2));
     }
+    battleActionIndex = Math.min(battleActionIndex, actions.length - 1);
     battleActionButtons = actions;
     pcActions.replaceChildren(...actions);
   }
   function startBattle(creature) {
-    if (dialogOpen || save.creatures.includes(creature.id)) return;
+    if (dialogOpen) return;
     sound(430);
     if (!save.seen.includes(creature.id)) { save.seen.push(creature.id); dirty = true; refreshBlackBoxProgress(); persist(); }
     resetJoystick(); resetDialogScroll(); bullets = []; blockFire = true; dialogOpen = true; battleView = true; dialog.hidden = false; pcActions.hidden = false; dialog.classList.add("battle-mode");
@@ -1655,12 +1690,13 @@
     notice.classList.add("battle-toast");
     const teamHp = Object.fromEntries(save.team.map(id => [id, creatureById.get(id).hp || 80]));
     const fighter = save.team[0] ? creatureById.get(save.team[0]) : null;
-    const opponentFirst = fighter && (creature.level > fighter.level ||
-      (creature.level === fighter.level && creature.speed > fighter.speed));
+    const opponentFirst = fighter && (creature.spd > fighter.spd ||
+      (creature.spd === fighter.spd && creature.level > fighter.level));
     battle = {
       creature, hp: creature.maxHp, shipHp: 100, teamHp, fighter: fighter?.id || null, turn: 0,
       turnOwner: opponentFirst ? "opponent" : "player", window: false, revived: false, guard: false,
-      hinder: false, allyGuard: false, allyBoost: false, lastAction: "player"
+      hinder: false, allyGuard: false, allyBoost: false, lastAction: "player",
+      bus: { menu: "main", busy: false, delay: 0, next: "", allyConfused: 0, enemyConfused: 0, allyShield: false, enemyShield: false }
     };
     if (musicUnlocked && save.settings.music && !document.hidden) music.start("battle");
     captureConfirmPending = false; battleActionIndex = 0;
@@ -1672,100 +1708,138 @@
     renderBattle(`Appare ${creature.name} selvatico.`);
     if (opponentFirst) enemyTurn(`${creature.name} agisce per primo.`);
   }
-  function enemyTurn(message) {
-    if (!battle) return;
-    const creature = battle.creature;
-    battle.turn++;
-    battle.window = battle.turn % 2 === 1;
-    battle.turnOwner = "player";
-    const tough = ["varkhel", "nivorath", "grumoth", "thessyr"].includes(creature.id);
-    let damage = battle.window ? (tough ? 18 : 12) : (tough ? 12 : 9);
-    if (battle.allyGuard) { damage = Math.ceil(damage / 2); battle.allyGuard = false; }
-    if (battle.fighter === NYXIE_ID) damage = Math.ceil(damage * .65);
-    if (battle.fighter) battle.teamHp[battle.fighter] = Math.max(0, battle.teamHp[battle.fighter] - damage);
-    else battle.shipHp = Math.max(0, battle.shipHp - damage);
-    let effect = "";
-    if (battle.window && ["varkhel", "ishkara", "dromm"].includes(creature.id)) { battle.guard = true; effect = " La creatura protegge il prossimo attacco."; }
-    if (battle.window && ["nakrion", "grumoth", "zalmyr"].includes(creature.id)) { battle.hinder = true; effect = " Il prossimo attacco della nave è indebolito."; }
-    let action = battle.window ? `${creature.move || "Impulso biologico"}: ${damage} danni e debolezza esposta.${effect}` : `${creature.secondary || "Attacco biologico"}: ${damage} danni.`;
-    if (battle.fighter && battle.teamHp[battle.fighter] === 0) {
+  const typeAdvantage = { luce:"ombra", ombra:"fluido", fluido:"metallo", metallo:"luce" };
+  function battleDamage(actor, target, move, shield) {
+    const type = typeAdvantage[move.type] === target.type ? 1.5 : typeAdvantage[target.type] === move.type ? .75 : 1;
+    return Math.max(1, Math.round(actor.atk / target.def * move.power * .45 * type * (shield ? .5 : 1)));
+  }
+  function queueBattle(next, message) {
+    battle.bus.busy = true; battle.bus.next = next; battle.bus.delay = 1.2;
+    renderBattle(message);
+  }
+  function resolveBattleMove(player, move) {
+    const actor = player ? creatureById.get(battle.fighter) : battle.creature;
+    const target = player ? battle.creature : creatureById.get(battle.fighter);
+    const ownHp = () => player ? battle.teamHp[actor.id] : battle.hp;
+    const setOwn = value => { if (player) battle.teamHp[actor.id] = value; else battle.hp = value; };
+    const targetHp = () => player ? battle.hp : battle.teamHp[target.id];
+    const setTarget = value => { if (player) battle.hp = value; else battle.teamHp[target.id] = value; };
+    const confusion = player ? "allyConfused" : "enemyConfused";
+    const shield = player ? "allyShield" : "enemyShield";
+    const targetConfusion = player ? "enemyConfused" : "allyConfused";
+    const targetShield = player ? "enemyShield" : "allyShield";
+    if (battle.bus[confusion] > 0) {
+      battle.bus[confusion]--;
+      if (Math.random() < .33) {
+        const damage = Math.max(1, Math.round(actor.hp * .08));
+        setOwn(Math.max(0, ownHp() - damage));
+        return `${actor.name} è confuso e si colpisce: ${damage} danni.`;
+      }
+    }
+    if (move.effect === "heal") {
+      const restored = Math.min(actor.hp - ownHp(), Math.ceil(actor.hp * move.fraction));
+      setOwn(ownHp() + restored);
+      return `${actor.name} usa ${move.name}: recupera ${restored} HP.`;
+    }
+    if (move.effect === "guard") {
+      battle.bus[shield] = true;
+      return `${actor.name} usa ${move.name}: prossimo danno dimezzato.`;
+    }
+    if (move.effect === "confuse") {
+      battle.bus[targetConfusion] = 2;
+      return `${actor.name} usa ${move.name}: ${target.name} è confuso per 2 turni.`;
+    }
+    const damage = battleDamage(actor, target, move, battle.bus[targetShield]);
+    battle.bus[targetShield] = false;
+    const floor = move.nonlethal ? 1 : 0;
+    const actual = targetHp() - Math.max(floor, targetHp() - damage);
+    setTarget(targetHp() - actual);
+    return `${actor.name} usa ${move.name}: ${actual} danni ${move.type}.`;
+  }
+  function finishBattleMove(message, next) {
+    if (battle.hp === 0 && battle.creature.id === "aurexis" && !battle.revived) {
+      battle.revived = true; battle.hp = Math.ceil(battle.creature.hp * .4);
+      message += " Auréxis rinasce una volta.";
+    }
+    if (battle.hp === 0) { queueBattle("victory", message); return; }
+    if (battle.teamHp[battle.fighter] === 0) {
       const fainted = creatureById.get(battle.fighter).name;
       battle.fighter = save.team.find(id => battle.teamHp[id] > 0) || null;
-      action += ` ${fainted} è KO.${battle.fighter ? ` Entra ${creatureById.get(battle.fighter).name}.` : ""}`;
-      if (!battle.fighter) battle.shipHp = 0;
+      if (!battle.fighter) { queueBattle("defeat", `${message} ${fainted} è KO.`); return; }
+      battle.bus.allyConfused = 0; battle.bus.allyShield = false;
+      message += ` ${fainted} è KO. Entra ${creatureById.get(battle.fighter).name}.`;
     }
-    if (battle.shipHp === 0) {
-      battle = null;
-      if (musicUnlocked && save.settings.music && !document.hidden) music.start("main");
-      openDialog("SCONFITTA", "Ritirata d'emergenza", "La nave o la squadra è stata respinta. I progressi sono salvi e la creatura può essere affrontata di nuovo.");
-    } else { battle.lastAction = "opponent"; renderBattle(`${message}\n${action}`); }
+    queueBattle(next, message);
+  }
+  function enemyTurn(message = "") {
+    if (!battle || !battle.fighter) return;
+    battle.turn++; battle.turnOwner = "opponent"; battle.lastAction = "opponent";
+    const moves = battle.creature.moves;
+    finishBattleMove(`${message} ${resolveBattleMove(false, moves[Math.floor(Math.random() * moves.length)])}`.trim(), "ready");
+  }
+  function advanceBattle(dt) {
+    if (!battle || !battle.bus.busy || !battleView) return;
+    battle.bus.delay -= dt;
+    if (battle.bus.delay > 0) return;
+    const next = battle.bus.next;
+    if (next === "enemy") { enemyTurn(); return; }
+    if (next === "ready") {
+      battle.bus.busy = false; battle.bus.menu = "main"; battle.turnOwner = "player"; battleActionIndex = 0;
+      renderBattle(lastBattleMessage); return;
+    }
+    const creature = battle.creature;
+    battle = null;
+    if (musicUnlocked && save.settings.music && !document.hidden) music.start("main");
+    if (next === "victory") openDialog("CREATURA KO", creature.name, "La creatura è fuori combattimento e non può essere catturata. Tornerà disponibile per un nuovo incontro.");
+    else openDialog("SCONFITTA", "Ritirata d'emergenza", "La squadra è stata respinta. I progressi sono salvi.");
   }
   function battleAction(action) {
-    if (!battle) return;
+    if (!battle || battle.bus.busy || battle.turnOwner !== "player") return;
+    if (action === "fight" || action === "bag") {
+      battle.bus.menu = action === "fight" ? "moves" : "bag"; battleActionIndex = 0;
+      renderBattle(action === "fight" ? "Scegli una mossa." : "Stiva tattica."); return;
+    }
     if (action === "capture:cancel") {
       if (!captureConfirmPending) return;
-      captureConfirmPending = false; battleActionIndex = 2;
-      renderBattle("Uso della capsula annullato. Il turno resta tuo."); return;
+      captureConfirmPending = false; battleActionIndex = 0; renderBattle("Capsula annullata."); return;
     }
-    if (action === "capture") {
-      if (battle.turnOwner !== "player") return;
-      captureConfirmPending = true; battleActionIndex = 0;
-      renderBattle("Capsula selezionata. Premi A per confermare oppure B per annullare."); return;
+    if (action === "capture" && battle.bus.menu === "bag") {
+      captureConfirmPending = true; battleActionIndex = 0; renderBattle("Capsula selezionata. A conferma · B annulla."); return;
     }
-    if (action === "capture:confirm") {
-      if (!captureConfirmPending || battle.turnOwner !== "player") return;
-      captureConfirmPending = false; action = "capture";
-    } else if (captureConfirmPending) return;
-    if (battle.turnOwner !== "player") return;
-    sound(action === "capture" ? 740 : 560);
-    const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
-    if (action === "flee") { closeDialog(); if (musicUnlocked && save.settings.music && !document.hidden) music.start("main"); flash("Ritirata completata. La creatura resta nel settore."); return; }
-    if (action.startsWith("switch:")) {
-      const id = action.slice(7);
-      if (!save.team.includes(id) || id === battle.fighter || !battle.teamHp[id]) return;
-      battle.fighter = id; enemyTurn(`Entra in campo ${creatureById.get(id).name}.`); return;
-    }
-    if (action === "capture") {
+    if (action === "capture:confirm" && captureConfirmPending) {
+      captureConfirmPending = false;
+      const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
+      if (save.creatures.includes(creature.id)) { renderBattle("Specie già catturata: nessuna capsula consumata."); return; }
       if (battle.hp > threshold || battle.hp <= 0) { renderBattle("La creatura non è nella zona di cattura: nessuna capsula consumata."); return; }
-      if (save.capsules < 1) { renderBattle("Capsule esaurite. Fabbricane una nel PC con idrogel e frammenti di scafo."); return; }
+      if (!save.capsules) { renderBattle("Capsule esaurite. Fabbricane nel Core Bus."); return; }
       save.capsules--; save.creatures.push(creature.id);
       if (save.team.length < MAX_TEAM) save.team.push(creature.id);
       dirty = true; refreshBlackBoxProgress(); persist(); updateHud(); battle = null;
       if (musicUnlocked && save.settings.music && !document.hidden) music.start("main");
-      openDialog("CATTURA RIUSCITA", creature.name, `${creature.lore.replace(/\.$/, "")}.\n\n«${creature.reaction}»\n\n${save.team.includes(creature.id) ? "Assegnata alla squadra attiva." : "Trasferita nell'hangar."}`);
+      openDialog("CATTURA RIUSCITA", creature.name, `${creature.lore}\n\n«${creature.reaction}»\n\n${save.team.includes(creature.id) ? "Assegnata alla squadra attiva." : "Trasferita nell'hangar."}`);
       return;
     }
-    if (action === "weak") {
-      if (!battle.window) { renderBattle("La debolezza non è esposta: attendi la prossima mossa firma."); return; }
-      battle.hp = Math.min(battle.hp, threshold); battle.guard = false; battle.hinder = false;
-      const signature = battle.fighter ? creatureById.get(battle.fighter).secondary : "Impulso di stasi";
-      enemyTurn(`${signature}: ${creature.weakness || "impulso di stasi"} · bersaglio stabilizzato senza KO.`); return;
-    }
-    if (action !== "attack") return;
-    const fighter = battle.fighter ? creatureById.get(battle.fighter) : null;
-    const guarded = battle.guard || battle.hinder;
-    const ratio = fighter?.id === NYXIE_ID ? .12 : battle.allyBoost ? .4 : .3;
-    let damage = Math.ceil(creature.maxHp * ratio * (guarded ? .5 : 1));
-    battle.allyBoost = false;
-    let allyEffect = "";
-    if (fighter && ["varkhel", "dromm", "nakrion", "grumoth", "zalmyr"].includes(fighter.id)) {
-      battle.allyGuard = true; allyEffect = " Il prossimo colpo nemico è dimezzato.";
-    } else if (fighter && fighter.id !== NYXIE_ID) {
-      battle.allyBoost = true; allyEffect = " Il prossimo attacco alleato è potenziato.";
-    }
-    battle.guard = false; battle.hinder = false;
-    battle.hp = Math.max(0, battle.hp - damage);
-    if (battle.hp === 0) {
-      if (creature.id === "aurexis" && !battle.revived) {
-        battle.revived = true; battle.hp = Math.ceil(creature.maxHp * .4);
-        enemyTurn("Auréxis rinasce una volta dalle schegge di quarzo."); return;
-      }
-      battle = null;
-      if (musicUnlocked && save.settings.music && !document.hidden) music.start("main");
-      openDialog("CREATURA KO", creature.name, "La creatura è fuori combattimento e non può essere catturata. Tornerà disponibile per un nuovo incontro.");
+    if (captureConfirmPending) return;
+    if (action === "flee") {
+      const fighter = creatureById.get(battle.fighter);
+      const chance = Math.max(.15, Math.min(.9, .5 + (fighter.spd - battle.creature.spd) * .02 - (battle.bus.allyConfused ? .15 : 0)));
+      const success = Math.random() < chance, variants = dialogue.battleEscape[success ? "success" : "failure"];
+      const text = variants[Math.floor(Math.random() * variants.length)];
+      if (success) { closeDialog(); if (musicUnlocked && save.settings.music && !document.hidden) music.start("main"); flashCompact(text); }
+      else { battle.lastAction = "player"; queueBattle("enemy", text); }
       return;
     }
-    enemyTurn(`${fighter ? fighter.move : "Attacco"}: ${damage} danni.${allyEffect} Un colpo troppo forte può causare KO.`);
+    if (action.startsWith("switch:") && battle.bus.menu === "bag") {
+      const id = action.slice(7);
+      if (!save.team.includes(id) || id === battle.fighter || !battle.teamHp[id]) return;
+      battle.fighter = id; battle.bus.allyConfused = 0; battle.bus.allyShield = false;
+      battle.lastAction = "player"; queueBattle("enemy", `Entra in campo ${creatureById.get(id).name}.`); return;
+    }
+    if (!action.startsWith("move:") || battle.bus.menu !== "moves") return;
+    const index = Number(action.slice(5)), move = creatureById.get(battle.fighter).moves[index];
+    if (!Number.isInteger(index) || !move) return;
+    sound(560); battle.lastAction = "player";
+    finishBattleMove(resolveBattleMove(true, move), "enemy");
   }
   function openInventory() {
     const active = save.team.map(id => creatureById.get(id).name);
@@ -1924,7 +1998,9 @@
   function goBack() {
     if (introIndex >= 0) { finishIntro(); return; }
     if (battleView) {
+      if (battle?.bus.busy) return;
       if (captureConfirmPending) battleAction("capture:cancel");
+      else if (battle && battle.bus.menu !== "main") { battle.bus.menu = "main"; battleActionIndex = 0; renderBattle("Scegli un'azione."); }
       return;
     }
     if (!dialogOpen) return;
@@ -2043,6 +2119,7 @@
   function update(dt) {
     if (resetInProgress) return;
     elapsed += dt;
+    if (state === "playing") advanceBattle(dt);
     if (!notice.hidden && elapsed > noticeUntil) {
       if (noticeQueue.length) showNotice(noticeQueue.shift(), 2.4);
       else notice.hidden = true;

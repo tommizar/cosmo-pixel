@@ -100,6 +100,22 @@ test("la traccia battle usa un loop industriale rapido e cambia senza duplicare 
   assert.equal(g.timers.size, 0);
 });
 
+test("battle introduce un arpeggio e prosegue con basso e pad anche dopo il giro completo", () => {
+  const g = setup(), music = g.window.CosmoMusic.create();
+  music.start("battle");
+  assert.ok(g.voices.length >= 8);
+  assert.ok(g.voices.every(voice => voice.type === "square"));
+  for (let time = .2; time <= 78; time += .2) {
+    g.context().currentTime = time;
+    [...g.timers.values()].forEach(fn => fn());
+  }
+  const loop = .05 + 48 * 4 * 60 / 156;
+  assert.ok(g.voices.some(voice => voice.type === "sawtooth" && voice.startTime > 6));
+  assert.ok(g.voices.some(voice => voice.type === "triangle" && voice.stopTime - voice.startTime > 1.5));
+  assert.ok(g.voices.some(voice => voice.type === "square" && Math.abs(voice.startTime - loop) < .001));
+  assert.ok(g.voices.some(voice => voice.type === "sawtooth" && Math.abs(voice.startTime - loop) < .001));
+});
+
 test("errori di inizializzazione audio sono segnalati", () => {
   const g = setup(), errors = [];
   delete g.window.AudioContext;

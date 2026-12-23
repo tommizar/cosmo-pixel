@@ -61,6 +61,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .battle-hp-track .hp-warning{background:#dfbf70}.battle-hp-track .hp-critical{background:#cf807b}
 .battle-hp-value{grid-column:2/4;text-align:right;font-size:9px}
 .opponent-status{top:9px;left:9px}
+.opponent-owned{position:absolute;top:3px;right:26px;font-size:12px}
 .player-status{right:9px;bottom:9px}
 .player-status .battle-hp-track{grid-column:1/4}
 .player-status .battle-hp-value{grid-column:1/4}

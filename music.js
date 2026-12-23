@@ -52,6 +52,14 @@
 
     function scheduleBattleBar(active, bar, start) {
       const chord = chords[bar % chords.length];
+      const intro = active.totalBars < 4;
+      const arpeggio = [0, 1, 2, 3, 2, 1, 2, 3];
+      arpeggio.forEach((note, step) => {
+        voice(active.wet, chord[note] + 12, start + step * BATTLE_BEAT / 2, BATTLE_BEAT * .22,
+          intro ? .022 : .012, "square", .005, .12, 1800);
+      });
+      if (intro) return;
+      chord.slice(1).forEach(note => voice(active.wet, note, start, BATTLE_BAR, .012, "triangle", .2, .7, 950));
       for (let beat = 0; beat < 4; beat++) {
         const time = start + beat * BATTLE_BEAT;
         voice(active.dry, chord[0] - 12, time, BATTLE_BEAT * .42, .075, "sawtooth", .006, .08, 420);
@@ -63,6 +71,10 @@
       for (const beat of [1.5, 3.5]) {
         voice(active.wet, chord[1] + 12, start + beat * BATTLE_BEAT, BATTLE_BEAT * .2, .012, "square", .002, .09, 1200);
       }
+      const melody = phrases[Math.floor(bar / 8)][bar % 8];
+      melody.forEach((note, index) => {
+        voice(active.wet, note, start + index * BATTLE_BEAT * 1.25, BATTLE_BEAT * .7, .022, "triangle", .03, .3, 1700);
+      });
     }
 
     function pump(active) {
@@ -73,6 +85,7 @@
         if (active.track === "battle") scheduleBattleBar(active, active.bar, active.nextTime);
         else scheduleBar(active, active.bar, active.nextTime);
         active.bar = (active.bar + 1) % LOOP_BARS;
+        active.totalBars++;
         active.nextTime += active.barDuration;
       }
     }
@@ -111,7 +124,7 @@
         master.gain.linearRampToValueAtTime(volume * .32, now + 2);
         const active = {
           track, master, wet, dry, reverb, echo, feedback, bar: 0,
-          barDuration: track === "battle" ? BATTLE_BAR : BAR, nextTime: now + .05, timer: null
+          barDuration: track === "battle" ? BATTLE_BAR : BAR, totalBars: 0, nextTime: now + .05, timer: null
         };
         session = active;
         resume(active);
