@@ -1,6 +1,6 @@
 # COSMO PIXEL
 
-Un piccolo arcade spaziale in stile console portatile, giocabile dal browser anche su iPhone.
+Un'avventura arcade spaziale a colori e a tutto schermo, giocabile nel browser anche su iPhone.
 
 ## Come giocare
 
@@ -12,4 +12,4 @@ Un piccolo arcade spaziale in stile console portatile, giocabile dal browser anc
 
 Distruggi asteroidi e nemici, evita le collisioni e prova a battere il tuo record. Su computer puoi usare le frecce o WASD, Z per A, X per B, Invio per START e Maiusc per SELECT.
 
-Il gioco è statico: apri `index.html` in un browser oppure pubblica la cartella su GitHub Pages.
+Il gioco è statico: apri `index.html` in un browser oppure pubblica la cartella su GitHub Pages. Su iPhone puoi anche aggiungerlo alla schermata Home dal menu Condividi di Safari.
