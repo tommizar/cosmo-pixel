@@ -4,7 +4,7 @@ Un'avventura RPG spaziale a colori e a tutto schermo, giocabile nel browser anch
 
 ## Come giocare
 
-- **START**: inizia o apre il menu, mettendo in pausa anche gli scontri. Dal menu accedi al PC, all'Atlante, al Diario, alla squadra, all'inventario e alle impostazioni audio/SFX e volume.
+- **START**: inizia o apre il menu, mettendo in pausa anche gli scontri. Dal menu accedi al PC, all'Atlante, al Diario, alla squadra, all'inventario e alle impostazioni di musica, SFX e volume condiviso.
 - **Levetta analogica**: trascinala nella direzione desiderata per muovere la navicella; più la allontani dal centro, più vai veloce.
 - **A**: interagisci con l'oggetto o la creatura più vicina; sui depositi raccogli direttamente il materiale. Altrove spara nella direzione di movimento; tienilo premuto per sparare continuamente.
 - **C**: usa una capsula durante il combattimento.
@@ -19,6 +19,8 @@ La nuova partita presenta una breve introduzione saltata automaticamente per i s
 
 Il gioco è statico: apri `index.html` in un browser oppure pubblica la cartella su GitHub Pages. Su iPhone puoi anche aggiungerlo alla schermata Home dal menu Condividi di Safari.
 
-Quando si modificano `style.css` o `game.js`, aggiornare il relativo parametro `v` in `index.html` per evitare che i browser riutilizzino versioni precedenti dei file.
+La musica principale è generata in tempo reale con Web Audio, senza file audio o librerie: parte alla prima interazione, si interrompe quando la pagina è nascosta e riprende al ritorno. Il modulo `music.js` espone `CosmoMusic.create()`, con `start("main")`, `stop()` (in dissolvenza) e `setVolume()`; l'identificativo della traccia permette di aggiungerne altre, ad esempio per i combattimenti.
 
-Per eseguire i test di esplorazione e raccolta: `node --test tests/rpg.test.cjs`.
+Quando si modificano `style.css`, `game.js` o `music.js`, aggiornare il relativo parametro `v` in `index.html` per evitare che i browser riutilizzino versioni precedenti dei file.
+
+Per eseguire i test: `node --test tests/*.test.cjs`.

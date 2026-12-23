@@ -54,7 +54,8 @@ function game(initial, shared = {}, options = {}) {
   const window = {
     devicePixelRatio: 1,
     addEventListener: (type, fn) => events.set(type, fn),
-    AudioContext: options.AudioContext
+    AudioContext: options.AudioContext,
+    CosmoMusic: { create: () => options.music || { start() {}, stop() {}, setVolume() {} } }
   };
   const sandbox = { document, window, localStorage, innerWidth: 390, innerHeight: 844, Math, Number, JSON, Set, Map, Array, Error,
     requestAnimationFrame: fn => { callback = fn; } };
@@ -65,7 +66,7 @@ function game(initial, shared = {}, options = {}) {
     events.get("keydown")(event); events.get("keyup")(event);
   }
   function start() { press("Enter"); frame(2); }
-  return { node, frame, press, start, shared, saved: () => JSON.parse(shared[key]) };
+  return { node, frame, press, start, shared, document, events, saved: () => JSON.parse(shared[key]) };
 }
 
 function clickPcAction(g, action) {
@@ -249,6 +250,41 @@ test("impostazioni SFX e volume controllano realmente gli effetti", () => {
   muted.value = "0"; muted.listeners.get("input")();
   clickPcAction(g, "hub:menu");
   assert.equal(tones.length, 3);
+});
+
+test("musica parte dopo interazione, segue volume e impostazione persistente", () => {
+  const calls = [];
+  const music = {
+    start: track => calls.push(["start", track]),
+    stop: () => calls.push(["stop"]),
+    setVolume: value => calls.push(["volume", value])
+  };
+  const g = game(fixture("space", 800, 1000, { settings: { sfx: false, volume: .4 } }), {}, { music });
+  assert.deepEqual(calls, [["volume", .4]]);
+  g.events.get("document:pointerdown")();
+  assert.deepEqual(calls.at(-1), ["start", "main"]);
+  g.start(); g.press("Enter"); clickPcAction(g, "hub:settings");
+  assert.equal(g.saved().settings.music, true);
+  clickPcAction(g, "settings:music");
+  assert.deepEqual(calls.at(-1), ["stop"]);
+  assert.equal(g.saved().settings.music, false);
+  const slider = descendants(g.node("pc-actions")).find(item => item.type === "range");
+  slider.value = "25"; slider.listeners.get("input")();
+  assert.deepEqual(calls.at(-1), ["volume", .25]);
+  g.events.get("document:pointerdown")();
+  assert.deepEqual(calls.at(-1), ["volume", .25]);
+  const mutedRestore = game(null, g.shared);
+  mutedRestore.start(); mutedRestore.press("Enter"); clickPcAction(mutedRestore, "hub:settings");
+  assert.match(findAction(mutedRestore, "settings:music").textContent, /DISATTIVA/);
+  clickPcAction(g, "settings:music");
+  assert.deepEqual(calls.at(-1), ["start", "main"]);
+  g.document.hidden = true; g.events.get("document:visibilitychange")();
+  assert.deepEqual(calls.at(-1), ["stop"]);
+  g.document.hidden = false; g.events.get("document:visibilitychange")();
+  assert.deepEqual(calls.at(-1), ["start", "main"]);
+  const restored = game(null, g.shared);
+  restored.start(); restored.press("Enter"); clickPcAction(restored, "hub:settings");
+  assert.match(findAction(restored, "settings:music").textContent, /ATTIVA/);
 });
 
 test("A estrae direttamente una risorsa e la rimuove permanentemente", () => {

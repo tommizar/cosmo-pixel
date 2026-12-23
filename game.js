@@ -116,7 +116,7 @@
       visited: { space: [], planet: [] }, destroyed: [], relics: [],
       materials: { polymer: 0, metal: 0, crystal: 0, isotope: 0 },
       capsules: 0, creatures: [], team: [], seen: [], blackBox: { repaired: [] }, upgrades: [],
-      introSeen: false, settings: { sfx: true, volume: 0.5 }
+      introSeen: false, settings: { sfx: true, music: true, volume: 0.5 }
     }
   };
   const rocks = [];
@@ -177,7 +177,8 @@
       }
       data.capsules ??= 0; data.creatures ??= []; data.team ??= [];
       if (data.introSeen === undefined) { data.introSeen = true; dirty = true; }
-      if (data.settings === undefined) { data.settings = { sfx: true, volume: 0.5 }; dirty = true; }
+      if (data.settings === undefined) { data.settings = { sfx: true, music: true, volume: 0.5 }; dirty = true; }
+      if (data.settings && data.settings.music === undefined) { data.settings.music = true; dirty = true; }
       if (data.seen === undefined) { data.seen = [...data.creatures]; dirty = true; }
       data.blackBox ??= { repaired: [] }; data.upgrades ??= [];
       const validProgression = Number.isSafeInteger(data.capsules) && data.capsules >= 0 &&
@@ -192,7 +193,7 @@
         data.blackBox.repaired.every(id => blackBoxModules.some(module => module.id === id)) &&
         Array.isArray(data.upgrades) && new Set(data.upgrades).size === data.upgrades.length &&
         data.upgrades.every(id => shipUpgrades.some(upgrade => upgrade.id === id)) &&
-        typeof data.introSeen === "boolean" && data.settings && typeof data.settings.sfx === "boolean" &&
+        typeof data.introSeen === "boolean" && data.settings && typeof data.settings.sfx === "boolean" && typeof data.settings.music === "boolean" &&
         Number.isFinite(data.settings.volume) && data.settings.volume >= 0 && data.settings.volume <= 1;
       if (!validProgression) throw new Error("Salvataggio non valido");
       save = data;
@@ -200,6 +201,14 @@
   } catch (_) {
     storageAvailable = false;
     warning("Salvataggio non disponibile: i progressi non saranno conservati.");
+  }
+
+  let musicUnlocked = false;
+  const music = window.CosmoMusic.create({ onError: () => flash("Musica non disponibile su questo dispositivo.") });
+  music.setVolume(save.settings.volume);
+  function startMusic() {
+    musicUnlocked = true;
+    if (save.settings.music && !document.hidden) music.start("main");
   }
 
   function persist() {
@@ -408,17 +417,18 @@
   function openSettings() {
     openDialog("SISTEMA", "Impostazioni", "");
     pcActions.className = "pc-actions settings-actions"; pcActions.hidden = false;
-    const toggle = pcButton(`AUDIO / SFX · ${save.settings.sfx ? "ATTIVO" : "DISATTIVO"}`, "settings:sfx");
+    const toggle = pcButton(`SFX · ${save.settings.sfx ? "ATTIVO" : "DISATTIVO"}`, "settings:sfx");
+    const musicToggle = pcButton(`MUSICA · ${save.settings.music ? "ATTIVA" : "DISATTIVA"}`, "settings:music");
     const label = pcElement("label", "settings-volume", `VOLUME · ${Math.round(save.settings.volume * 100)}%`);
     const slider = document.createElement("input"); slider.type = "range"; slider.min = "0"; slider.max = "100"; slider.value = String(Math.round(save.settings.volume * 100));
-    slider.setAttribute("aria-label", "Volume effetti sonori");
+    slider.setAttribute("aria-label", "Volume musica ed effetti sonori");
     slider.addEventListener("input", () => {
       save.settings.volume = Number(slider.value) / 100; label.firstChild.textContent = `VOLUME · ${slider.value}%`;
-      dirty = true; persist();
+      music.setVolume(save.settings.volume); dirty = true; persist();
     });
     label.append(slider);
-    const info = pcElement("p", "settings-info", !audioFailed && (window.AudioContext || window.webkitAudioContext) ? "Effetti sonori sintetici." : "Audio non disponibile su questo dispositivo.");
-    pcActions.replaceChildren(toggle, label, info, pcButton("← MENU START", "hub:menu"));
+    const info = pcElement("p", "settings-info", !audioFailed && (window.AudioContext || window.webkitAudioContext) ? "Musica ed effetti sonori sintetici." : "Audio non disponibile su questo dispositivo.");
+    pcActions.replaceChildren(toggle, musicToggle, label, info, pcButton("← MENU START", "hub:menu"));
   }
   function pcElement(tag, className, text) {
     const element = document.createElement(tag);
@@ -547,6 +557,11 @@
     if (action === "hub:settings") { openSettings(); return; }
     if (action === "hub:inventory") { openInventory(); return; }
     if (action === "settings:sfx") { save.settings.sfx = !save.settings.sfx; dirty = true; persist(); openSettings(); sound(); return; }
+    if (action === "settings:music") {
+      save.settings.music = !save.settings.music; dirty = true; persist();
+      if (save.settings.music) startMusic(); else music.stop();
+      openSettings(); return;
+    }
     if (action === "atlas") { openAtlas(); return; }
     if (action === "pc") { openPc(); return; }
     if (action.startsWith("section:")) { closeModule(); pcSection = action.slice(8); renderPc(); return; }
@@ -859,6 +874,7 @@
   });
   const keyMap = { ArrowUp:"up", w:"up", ArrowDown:"down", s:"down", ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right", z:"a", c:"capture", p:"pc", l:"atlas", Enter:"start", Shift:"select" };
   window.addEventListener("keydown", event => {
+    startMusic();
     if (event.target && event.target.tagName === "INPUT") return;
     const control = keyMap[event.key]; if (!control) return;
     event.preventDefault(); if (!activeKeys.has(event.key)) { activeKeys.add(event.key); acquire(control, keys); }
@@ -873,7 +889,11 @@
     if (state === "playing" && (!dialogOpen || battleView)) press("start");
   }
   window.addEventListener("blur", clearInput);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) clearInput(); });
+  document.addEventListener("pointerdown", startMusic, true);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { clearInput(); music.stop(); }
+    else if (musicUnlocked && save.settings.music) music.start("main");
+  });
   window.addEventListener("pagehide", persist);
 
   function burst(x, y, color) {
