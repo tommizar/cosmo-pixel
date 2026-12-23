@@ -62,7 +62,7 @@ test("sintetizzatore pianifica 48 battute a 90 BPM e ripete senza interruzione",
 
 test("volume, dissolvenza, riavvio e traccia sconosciuta", () => {
   const g = setup(), music = g.window.CosmoMusic.create();
-  assert.throws(() => music.start("battle"), /sconosciuta/);
+  assert.throws(() => music.start("boss"), /sconosciuta/);
   assert.throws(() => music.setVolume(2), /Volume/);
   music.setVolume(.25); music.start();
   const master = g.gains[0];
@@ -78,6 +78,26 @@ test("volume, dissolvenza, riavvio e traccia sconosciuta", () => {
   g.timeouts[0]();
   assert.equal(master.disconnected, true);
   assert.equal(g.gains[4].disconnected, undefined);
+});
+
+test("la traccia battle usa un loop industriale rapido e cambia senza duplicare lo scheduler", () => {
+  const g = setup(), music = g.window.CosmoMusic.create();
+  music.start("main");
+  const mainVoices = g.voices.length, mainMaster = g.gains[0];
+  music.start("battle");
+  const battleVoices = g.voices.length;
+  assert.ok(battleVoices > mainVoices);
+  assert.equal(g.timers.size, 1);
+  assert.ok(mainMaster.gain.events.some(event => event[0] === "linear" && event[1] === 0));
+  music.start("battle");
+  assert.equal(g.voices.length, battleVoices);
+  g.context().currentTime = 2;
+  [...g.timers.values()].forEach(fn => fn());
+  assert.ok(g.voices.some(voice => Math.abs(voice.startTime - (.05 + 60 / 156)) < .001));
+  music.start("main");
+  assert.equal(g.timers.size, 1);
+  music.stop();
+  assert.equal(g.timers.size, 0);
 });
 
 test("errori di inizializzazione audio sono segnalati", () => {

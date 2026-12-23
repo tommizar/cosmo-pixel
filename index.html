@@ -9,7 +9,7 @@
   <meta name="description" content="RPG spaziale: ripara la Scatola Nera, cattura fauna aliena e rimappa i dati del passato.">
   <title>Cosmo Pixel — avventura spaziale</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23071827'/%3E%3Cpath d='M16 3 25 24 16 21 7 24Z' fill='%235fe5eb'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=20261223-19">
+  <link rel="stylesheet" href="style.css?v=20260322-20">
 </head>
 <body>
   <main class="game" aria-label="Gioco spaziale Cosmo Pixel">
@@ -19,11 +19,11 @@
       <div class="brand"><span class="brand-icon">✦</span><span>COSMO <b>PIXEL</b><small id="location">UNIVERSO</small></span></div>
       <div class="stats" aria-live="polite">
         <div><small>SETTORE</small><strong id="space-progress">0%</strong></div>
-        <div><small>SUPERFICIE</small><strong id="planet-progress">0%</strong></div>
+        <div><small>PIANETA</small><strong id="planet-progress">0%</strong></div>
       </div>
     </header>
 
-    <div class="world-info"><div id="area-name">SETTORE DI PARTENZA</div><div class="minimap" id="minimap" role="button" tabindex="0" aria-label="Mappa delle aree esplorate; tocca per ridurla"></div><div class="map-legend"><span class="legend-creature">●</span> creatura · <span class="legend-resource">●</span> risorsa<br><span class="legend-relic">●</span> eco/sonda · ● cartello<br><span class="legend-planet">●</span> nave/pianeta/wormhole<br><span class="legend-player">●</span> posizione · scuro: ignoto</div></div>
+    <div class="world-info"><div id="area-name">SETTORE DI PARTENZA</div><div class="planet-completion" id="planet-completion" hidden></div><div class="minimap" id="minimap" role="button" tabindex="0" aria-label="Mappa delle aree esplorate; tocca per ridurla"></div><div class="map-legend"><span class="legend-creature">●</span> creatura · <span class="legend-resource">●</span> risorsa<br><span class="legend-relic">●</span> eco/sonda · ● cartello<br><span class="legend-planet">●</span> nave/pianeta/wormhole<br><span class="legend-player">●</span> posizione · scuro: ignoto</div></div>
     <div class="waypoint" id="waypoint" hidden aria-live="polite"><span class="waypoint-arrow" id="waypoint-arrow">↑</span><span id="waypoint-label"></span></div>
     <div class="notice" id="notice" role="status" hidden></div>
     <div class="interaction" id="interaction" hidden></div>
@@ -73,8 +73,8 @@
       </div>
     </div>
   </main>
-  <script src="music.js?v=20261223-11"></script>
+  <script src="music.js?v=20260322-12"></script>
   <script src="dialogue.js?v=20261223-2"></script>
-  <script src="game.js?v=20261223-19"></script>
+  <script src="game.js?v=20260322-20"></script>
 </body>
 </html>

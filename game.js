@@ -15,15 +15,15 @@
   const mapView = document.getElementById("map-view");
   const SIZE = 2000, CELLS = 4, CELL = SIZE / CELLS, SAVE_KEY = "cosmo-pixel-rpg-v1";
   const spaceSigns = [
-    { x: 760, y: 920, title: "Benvenuti nel settore", text: "Rotta di Verdalia: biosfera di classe M, atmosfera respirabile e una risonanza quantistica ancora priva di spiegazione.\n\nIl navigatore la definisce ospitale. È una scatola di latta con deliri di grandezza: non mi fido un cazzo." },
-    { x: 1530, y: 460, title: "Cintura delle Brutte Idee", text: "Campo di detriti in decadimento orbitale: le collisioni hanno compresso minerali e leghe in risorse recuperabili.\n\nL'entropia ci offre ferraglia. Per una volta, questa stronza è utile." },
-    { x: 470, y: 1510, title: "Confine della Nebulosa", text: "Nebulosa a emissione diffusa: polveri ionizzate deformano la telemetria e cancellano ogni riferimento ontologico.\n\nL'universo è infinito e incomprensibile. Come il mio conto spese, ma con più stelle e meno bestemmie." }
+    { x: 760, y: 920, title: "Benvenuti nel settore", text: "Rotta di Verdalia: biosfera di classe M, atmosfera respirabile e risonanza quantistica non spiegata. Il navigatore la definisce ospitale; è una scatola di latta con deliri di grandezza, quindi non mi fido un cazzo." },
+    { x: 1530, y: 460, title: "Cintura delle Brutte Idee", text: "Detriti in decadimento orbitale: collisioni e pressioni hanno compresso minerali e leghe recuperabili. L'entropia ci offre ferraglia; per una volta, questa stronza è utile." },
+    { x: 470, y: 1510, title: "Confine della Nebulosa", text: "Polveri ionizzate deformano la telemetria e cancellano ogni riferimento ontologico. L'universo è incomprensibile come il mio conto spese, ma con più stelle e meno bestemmie." }
   ];
   const planetSigns = [
-    { x: 860, y: 1130, title: "Verdalia · zona di atterraggio", text: "Biosfera temperata con flora fotoluminescente e depositi di silicati: le emissioni locali non risultano letali alla telemetria.\n\n«Non letali» non significa commestibili. Se quel muschio mi lecca, gli sparo in faccia." },
-    { x: 420, y: 480, title: "Discarica Puzzolente", text: "Distretto di decomposizione entropica: i residui organici attraversano un ciclo di volatilizzazione metanogenica permanente.\n\nPiuttosto che attraversare questa fogna, mi siedo su un palo e giro l'universo col cartello in culo." },
-    { x: 1510, y: 500, title: "Foresta Frizzante", text: "Flora fotosintetica a luminescenza intermittente; le sacche gassose indicano una complessa simbiosi microbica.\n\nLa foresta respira, brilla e scoreggia. Finalmente qualcuno che capisce l'arte dell'accoglienza." },
-    { x: 1470, y: 1530, title: "Palude Appiccicosa", text: "Fango colloidale ricco di polimeri organici: ogni passo genera una risonanza viscosa misurabile dagli stivali.\n\nIl pianeta sta cercando di inghiottirmi. Almeno lui ha avuto il buon gusto di non chiedere il consenso al mio portafoglio." }
+    { x: 860, y: 1130, title: "Verdalia · zona di atterraggio", text: "Biosfera temperata con flora fotoluminescente e depositi di silicati; le emissioni non risultano letali. «Non letali» non significa commestibili: se quel muschio mi lecca, gli sparo in faccia." },
+    { x: 420, y: 480, title: "Discarica Puzzolente", text: "Distretto di decomposizione entropica: i residui organici attraversano un ciclo di volatilizzazione metanogenica permanente. Piuttosto che attraversare questa fogna, mi siedo sul palo e giro l'universo col cartello in culo." },
+    { x: 1510, y: 500, title: "Foresta Frizzante", text: "Flora fotosintetica a luminescenza intermittente e sacche gassose in simbiosi microbica. La foresta respira, brilla e scoreggia: finalmente qualcuno che capisce l'accoglienza." },
+    { x: 1470, y: 1530, title: "Palude Appiccicosa", text: "Fango colloidale ricco di polimeri organici: ogni passo produce una risonanza viscosa misurabile. Il pianeta prova a inghiottirmi senza chiedere il consenso al mio portafoglio." }
   ];
   const relics = [
     { id: "relic-troll", x: 1430, y: 1450, title: "Biopolimero Trollide", text: "Biopolimero quantistico non classificato: la matrice proteica conserva tracce di una biosfera extradimensionale.\n\nMmm. Caccole di Troll. Che schifo: le metto in stiva e faccio finta di non averle annusate." },
@@ -242,7 +242,7 @@
   let bullets = [], particles = [], battle = null, pcSection = "board", selectedModule = null;
   let mapPath = { universe: null, system: null, sector: null, selected: null, focus: 0, focusId: null }, mapNodeButtons = [], battleActionButtons = [], battleActionIndex = 0, captureConfirmPending = false, resetPending = false, minimapCompact = false;
   let selectedMaterial = null, workstationButtons = [], workstationIndex = 0;
-  let introIndex = -1, battleView = false, lastBattleMessage = "", audioContext = null, audioFailed = false;
+  let introIndex = -1, battleView = false, lastBattleMessage = "", audioContext = null, audioFailed = false, resetInProgress = false;
 
   const pcActions = document.getElementById("pc-actions");
   const battleScene = document.getElementById("battle-scene");
@@ -424,22 +424,21 @@
   const sectorTerminal = { x: 600, y: 1000 };
   let pendingTransit = null, pendingAction = null, signDialogOpen = false, signInputLockUntil = 0;
   function currentSigns() {
-    const survey = areaSurveySummary();
     if (save.world === "space") {
-      return route.sector === "origine:1" ? spaceSigns.map(sign => ({ ...sign, text: `${survey}\n\n${sign.text}` })) : [{
+      return route.sector === "origine:1" ? spaceSigns : [{
         x: 800, y: 920, title: "Boa di settore",
-        text: `${sectorById.get(route.sector).name}\n${survey}\n\nIl vuoto non dà indicazioni. Questa latta almeno ci prova.`
+        text: `${sectorById.get(route.sector).name}: detriti comuni e segnali di navigazione intermittenti. Il vuoto non dà indicazioni; questa latta almeno ci prova.`
       }];
     }
     if (save.world === "body") return [{
       x: 860, y: 1130, title: `Terminale · ${bodyById.get(route.body).name}`,
-      text: `${survey}\n\nSuperficie priva di biosfera: recupero di rottami e materiali comuni autorizzato.\n\nUna pietra senza opinioni. Finalmente compagnia decente.`
+      text: `Superficie sterile: autorizzato il recupero di rottami e materiali comuni. Una pietra senza opinioni; finalmente compagnia decente.`
     }];
-    if (route.planet === "verdalia") return planetSigns.map((sign, index) => ({ ...sign, signIndex: index, text: `${survey}\n\n${sign.text}` }));
+    if (route.planet === "verdalia") return planetSigns.map((sign, index) => ({ ...sign, signIndex: index }));
     const planet = planetById.get(route.planet);
     return [{
       x: 860, y: 1130, signIndex: 0, title: `Terminale · ${planet.name}`,
-      text: `${survey}\n\nAmbiente ${planet.environment}. ${extraction[planet.environment][0]} Il deposito contiene dati e reliquie rare.\n\nLa geologia non mente. Nasconde solo tutto sotto una montagna di merda.`
+      text: `Ambiente ${planet.environment}: deposito con materiali e possibili reliquie rare. La geologia non mente; nasconde tutto sotto una montagna di merda.`
     }];
   }
 
@@ -448,11 +447,11 @@
   music.setVolume(save.settings.volume);
   function startMusic() {
     musicUnlocked = true;
-    if (save.settings.music && !document.hidden) music.start("main");
+    if (save.settings.music && !document.hidden) music.start(battle ? "battle" : "main");
   }
 
   function persist() {
-    if (!dirty || !storageAvailable) return;
+    if (resetInProgress || !dirty || !storageAvailable) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); dirty = false; }
     catch (_) { storageAvailable = false; warning("Salvataggio non disponibile: i progressi non saranno conservati."); }
   }
@@ -516,7 +515,11 @@
   let renderedMapCell = -1;
   function updateHud() {
     document.getElementById("space-progress").textContent = `${percent("space")}%`;
+    const completion = planetCompletion(journey.planet).total;
     document.getElementById("planet-progress").textContent = `${percent("planet")}%`;
+    const planetBadge = document.getElementById("planet-completion");
+    planetBadge.textContent = `${planetById.get(journey.planet).name.toUpperCase()} · ${percentage(completion)}%${completion === 1 ? " ✓" : ""}`;
+    planetBadge.hidden = save.world !== "planet";
     document.getElementById("location").textContent = save.world === "space" ? sectorById.get(route.sector).name.toUpperCase() : save.world === "body" ? bodyById.get(route.body).name.toUpperCase() : planetById.get(journey.planet).name.toUpperCase();
     document.getElementById("area-name").textContent = areaName();
     const current = cellAt(save.player.x, save.player.y);
@@ -651,9 +654,11 @@
     }
     if (signDialogOpen) {
       signDialogOpen = false; pendingAction = null; signInputLockUntil = elapsed + .3;
+      noticeQueue.length = 0;
+      held.delete("pc"); keys.delete("pc"); pointers.delete("pc");
     }
     pendingTransit = null; captureConfirmPending = false; battleActionButtons = []; battleScene.hidden = true; notice.classList.remove("battle-toast");
-    battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode", "map-mode"); mapView.hidden = true; document.getElementById("dialog-text").hidden = false; closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true;
+    battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode", "map-mode", "boot-mode"); mapView.hidden = true; document.getElementById("dialog-text").hidden = false; closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true;
   }
   function nearby() {
     const p = save.player;
@@ -715,17 +720,21 @@
     return button;
   }
   const introPages = [
-    ["BACKUP ENTROPICO", "L'universo è un backup entropico: copie di realtà decadono in un archivio senza origine.\n\n«Ottimo. Anche il cosmo ha perso l'originale.»"],
-    ["SCATOLA NERA", "La Scatola Nera conserva quattro macro-moduli e nove tasselli di dati ciascuno. I log non si comprano a peso: servono scansioni, reperti, estrazioni e osservazioni dell'Atlante.\n\n«Finalmente una serratura che non si apre con quattro manciate di ferraglia.»"],
-    ["RISORSE E RICERCA", "Bio-polimeri e metalli sono comuni; cristalli e isotopi sono rari. Consegna componenti alla Scatola Nera, esplora ambienti diversi e completa i rilievi: una quantità senza contesto è solo un'altra forma di rumore.\n\n«Il cosmo ama i moduli. Io amo quando il cosmo paga il conto.»"]
+    ["COSMO PIXEL", "Esplora universi. Cattura fauna. Ricostruisci il Kernel."],
+    ["NYXIE · SLOT 1", "Compagna fissa: Nyxie (nyxie_0). «La nave è tua. Il piano, come sempre, è una teoria del cazzo.»"],
+    ["TELEMETRIA", "MUOVI · A conferma/interagisci · B indietro/chiudi\nAtterraggio diretto sull'overworld."]
   ];
   function showIntro() {
+    if (introIndex < 0 || introIndex >= introPages.length) return;
     const [title, text] = introPages[introIndex];
     openDialog(`TRASMISSIONE ${introIndex + 1}/${introPages.length}`, title, text);
+    dialog.classList.add("boot-mode");
     pcActions.className = "pc-actions hub-actions"; pcActions.hidden = false;
-    pcActions.replaceChildren(pcButton(introIndex === introPages.length - 1 ? "INIZIA" : "AVANTI", "intro:next"), pcButton("SALTA", "intro:skip"));
+    pcActions.replaceChildren(pcButton(introIndex === introPages.length - 1 ? "DECOLLA" : "AVANTI", "intro:next"), pcButton("SALTA", "intro:skip"));
+    sound(620 + introIndex * 65);
   }
   function finishIntro() {
+    if (introIndex < 0) return;
     introIndex = -1; save.introSeen = true; dirty = true; persist(); closeDialog();
   }
   function openHub() {
@@ -1336,6 +1345,7 @@
     dialog.hidden = false; pcActions.hidden = false; renderPc();
   }
   function performPcAction(action) {
+    if (resetInProgress) return;
     if (action === "intro:skip") { finishIntro(); return; }
     if (action === "intro:next") { if (++introIndex >= introPages.length) finishIntro(); else showIntro(); return; }
     if (action === "hub:menu") { openHub(); return; }
@@ -1350,10 +1360,23 @@
     if (action === "settings:reset:cancel") { resetPending = false; openSettings(); return; }
     if (action === "settings:reset:confirm") {
       try {
-        localStorage.removeItem(SAVE_KEY);
+        resetInProgress = true;
+        dirty = false;
+        pendingAction = null; signDialogOpen = false;
+        noticeQueue.length = 0;
+        const ownedKeys = [];
+        for (let index = 0; index < localStorage.length; index++) {
+          const key = localStorage.key(index);
+          if (key?.startsWith("cosmo-pixel")) ownedKeys.push(key);
+        }
+        for (const key of ownedKeys) localStorage.removeItem(key);
         if (window.location && typeof window.location.reload === "function") window.location.reload();
-        else warning("Salvataggio eliminato. Ricarica la pagina per iniziare una nuova partita.");
+        else {
+          resetInProgress = false;
+          warning("Salvataggio eliminato. Ricarica la pagina per iniziare una nuova partita.");
+        }
       } catch (_) {
+        resetInProgress = false;
         warning("Impossibile eliminare il salvataggio da questo dispositivo.");
       }
       return;
@@ -1639,6 +1662,7 @@
       turnOwner: opponentFirst ? "opponent" : "player", window: false, revived: false, guard: false,
       hinder: false, allyGuard: false, allyBoost: false, lastAction: "player"
     };
+    if (musicUnlocked && save.settings.music && !document.hidden) music.start("battle");
     captureConfirmPending = false; battleActionIndex = 0;
     const intro = dialogue.introLinesByCreatureId?.[creature.id] ||
       dialogue.introLinesByRole?.[creature.role] || dialogue.defaultIntroLine ||
@@ -1672,6 +1696,7 @@
     }
     if (battle.shipHp === 0) {
       battle = null;
+      if (musicUnlocked && save.settings.music && !document.hidden) music.start("main");
       openDialog("SCONFITTA", "Ritirata d'emergenza", "La nave o la squadra è stata respinta. I progressi sono salvi e la creatura può essere affrontata di nuovo.");
     } else { battle.lastAction = "opponent"; renderBattle(`${message}\n${action}`); }
   }
@@ -1694,7 +1719,7 @@
     if (battle.turnOwner !== "player") return;
     sound(action === "capture" ? 740 : 560);
     const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
-    if (action === "flee") { closeDialog(); flash("Ritirata completata. La creatura resta nel settore."); return; }
+    if (action === "flee") { closeDialog(); if (musicUnlocked && save.settings.music && !document.hidden) music.start("main"); flash("Ritirata completata. La creatura resta nel settore."); return; }
     if (action.startsWith("switch:")) {
       const id = action.slice(7);
       if (!save.team.includes(id) || id === battle.fighter || !battle.teamHp[id]) return;
@@ -1706,6 +1731,7 @@
       save.capsules--; save.creatures.push(creature.id);
       if (save.team.length < MAX_TEAM) save.team.push(creature.id);
       dirty = true; refreshBlackBoxProgress(); persist(); updateHud(); battle = null;
+      if (musicUnlocked && save.settings.music && !document.hidden) music.start("main");
       openDialog("CATTURA RIUSCITA", creature.name, `${creature.lore.replace(/\.$/, "")}.\n\n«${creature.reaction}»\n\n${save.team.includes(creature.id) ? "Assegnata alla squadra attiva." : "Trasferita nell'hangar."}`);
       return;
     }
@@ -1735,6 +1761,7 @@
         enemyTurn("Auréxis rinasce una volta dalle schegge di quarzo."); return;
       }
       battle = null;
+      if (musicUnlocked && save.settings.music && !document.hidden) music.start("main");
       openDialog("CREATURA KO", creature.name, "La creatura è fuori combattimento e non può essere catturata. Tornerà disponibile per un nuovo incontro.");
       return;
     }
@@ -1747,6 +1774,7 @@
     openDialog("STIVA", "Inventario", `${resourceLines()}\n\nCapsule di cattura: ${save.capsules}\nSquadra attiva (${active.length}/${MAX_TEAM}): ${active.join(", ") || "vuota"}\nHangar: ${hangar.join(", ") || "vuoto"}\n\nScatola Nera: ${repaired}/${blackBoxModules.length} moduli ripristinati\nPotenziamenti installati: ${save.upgrades.length}/${shipUpgrades.length}\nReliquie: ${save.relics.length ? allRelics.filter(item => save.relics.includes(item.id)).map(item => item.title).join(", ") : "nessuna"}\n\nQuattro categorie di risorse, sei posti in squadra e ancora nessun dannato cassetto per la roba.`);
   }
   function act() {
+    if (resetInProgress) return;
     if (dialogOpen) {
       if (introIndex >= 0) performPcAction("intro:next");
       else if (dialog.className.includes("pc-mode")) workstationButtons[workstationIndex]?.click();
@@ -1771,6 +1799,7 @@
         if (!read.includes(item.signIndex)) { read.push(item.signIndex); dirty = true; persist(); }
       }
       pendingAction = "read-sign"; signDialogOpen = true; signInputLockUntil = elapsed + .18;
+      noticeQueue.length = 0;
       openDialog("CARTELLO", item.title, item.text);
       return;
     }
@@ -1848,6 +1877,7 @@
     }
   }
   function press(control) {
+    if (resetInProgress) return;
     if (control === "a" && signDialogOpen && elapsed < signInputLockUntil) return;
     if (control === "start") {
       if (signDialogOpen || pendingAction === "read-sign" || elapsed < signInputLockUntil) return;
@@ -1855,7 +1885,7 @@
         state = "playing"; overlay.hidden = true; discover(); updateHud(); persist();
         if (!save.introSeen) { introIndex = 0; showIntro(); }
       } else if (introIndex >= 0) {
-        finishIntro();
+        return;
       } else {
         openHub();
       }
@@ -1976,7 +2006,7 @@
   document.addEventListener("pointerdown", startMusic, true);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { clearInput(); music.stop(); }
-    else if (musicUnlocked && save.settings.music) music.start("main");
+    else if (musicUnlocked && save.settings.music) music.start(battle ? "battle" : "main");
   });
   window.addEventListener("pagehide", persist);
   minimap.addEventListener("click", () => {
@@ -2011,6 +2041,7 @@
     flash(`+1 ${found.name} · materiale comune · «${found.reaction}»`);
   }
   function update(dt) {
+    if (resetInProgress) return;
     elapsed += dt;
     if (!notice.hidden && elapsed > noticeUntil) {
       if (noticeQueue.length) showNotice(noticeQueue.shift(), 2.4);

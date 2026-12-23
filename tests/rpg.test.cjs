@@ -72,6 +72,8 @@ function game(initial, shared = {}, options = {}) {
   };
   node("battle-scene").hidden = true;
   const localStorage = {
+    get length() { return Object.keys(shared).filter(name => name !== "__reload").length; },
+    key: index => Object.keys(shared).filter(name => name !== "__reload")[index] ?? null,
     getItem: name => shared[name] || null,
     setItem: (name, value) => { shared[name] = value; },
     removeItem: name => { delete shared[name]; }
@@ -193,6 +195,12 @@ test("i cartelli di Verdalia sono interattivi e Ruggine è visitabile", () => {
   assert.equal(planet.node("dialog-title").textContent, "Discarica Puzzolente");
   assert.match(planet.node("dialog-text").textContent, /decomposizione entropica/i);
   assert.match(planet.node("dialog-text").textContent, /cartello in culo/i);
+  assert.ok(!planet.node("dialog-text").textContent.includes("\n"));
+  planet.press("Enter");
+  assert.ok(!planet.node("dialog").className.includes("pc-mode"));
+  planet.press("x");
+  planet.press("Enter");
+  assert.ok(!planet.node("dialog").className.includes("pc-mode"));
   const space = game(fixture("space", 1600, 460));
   space.start(); space.press("z");
   assert.equal(space.saved().world, "planet");
@@ -211,18 +219,20 @@ test("la raccolta di materiali mostra un feedback breve con la reazione del prot
   assert.match(crystal.node("notice").textContent, /cazzo/i);
 });
 
-test("introduzione nuova partita: avanzamento, salto e salvataggio senza riapparire", () => {
+test("intro nuova partita a tre schede: avanzamento, salto e salvataggio", () => {
   const g = game();
   g.start();
-  assert.match(g.node("dialog-title").textContent, /BACKUP ENTROPICO/);
+  assert.equal(g.node("dialog-title").textContent, "COSMO PIXEL");
+  assert.match(g.node("dialog-text").textContent, /Esplora universi\. Cattura fauna\. Ricostruisci il Kernel\./);
   assert.equal(g.saved().introSeen, false);
   const interrupted = game(null, g.shared);
   interrupted.start();
-  assert.match(interrupted.node("dialog-title").textContent, /BACKUP ENTROPICO/);
+  assert.equal(interrupted.node("dialog-title").textContent, "COSMO PIXEL");
   clickPcAction(g, "intro:next");
-  assert.match(g.node("dialog-title").textContent, /SCATOLA NERA/);
+  assert.match(g.node("dialog-title").textContent, /NYXIE · SLOT 1/);
+  assert.match(g.node("dialog-text").textContent, /nyxie_0/);
   clickPcAction(g, "intro:next");
-  assert.match(g.node("dialog-text").textContent, /cristalli e isotopi sono rari/);
+  assert.match(g.node("dialog-text").textContent, /MUOVI · A conferma\/interagisci · B indietro\/chiudi/);
   clickPcAction(g, "intro:skip");
   assert.equal(g.saved().introSeen, true);
   assert.equal(g.node("dialog").hidden, true);
@@ -496,7 +506,11 @@ test("nove celle richiedono componenti consegnati e ricerca prima di decifrare i
 });
 
 test("reset salvataggio richiede una seconda conferma esplicita", () => {
-  const g = game(fixture("space", 800, 1000, { creatures: ["lume"], team: ["lume"] }));
+  const shared = {
+    [key]: JSON.stringify(fixture("space", 800, 1000, { creatures: ["lume"], team: ["lume"] })),
+    "cosmo-pixel-map-v1": "old-map", "cosmo-pixel-cache": "old-cache", unrelated: "keep"
+  };
+  const g = game(null, shared);
   g.start(); g.press("Enter"); clickPcAction(g, "hub:settings");
   clickPcAction(g, "settings:reset:begin");
   assert.ok(findAction(g, "settings:reset:confirm"));
@@ -504,7 +518,35 @@ test("reset salvataggio richiede una seconda conferma esplicita", () => {
   assert.ok(g.shared[key]);
   clickPcAction(g, "settings:reset:confirm");
   assert.equal(g.shared[key], undefined);
+  assert.equal(g.shared["cosmo-pixel-map-v1"], undefined);
+  assert.equal(g.shared["cosmo-pixel-cache"], undefined);
+  assert.equal(g.shared.unrelated, "keep");
   assert.equal(g.shared.__reload, 1);
+  g.events.get("pagehide")?.();
+  assert.equal(g.shared[key], undefined);
+  const fresh = game(null, g.shared);
+  fresh.start();
+  assert.deepEqual(fresh.saved().team, ["nyxie_0"]);
+  assert.deepEqual(fresh.saved().creatures, []);
+  assert.equal(fresh.saved().introSeen, false);
+});
+
+test("la percentuale mostrata in superficie è il completamento totale del pianeta", () => {
+  const g = game(planetFixture("verdalia", "origine"));
+  g.start();
+  assert.match(g.node("planet-completion").textContent, /VERDALIA · \d+%/);
+  assert.equal(g.node("planet-completion").hidden, false);
+  assert.match(g.node("planet-progress").textContent, /^\d+%$/);
+});
+
+test("la musica passa alla traccia battle e torna all'esplorazione dopo la fuga", () => {
+  const tracks = [];
+  const music = { start: track => tracks.push(track), stop() {}, setVolume() {} };
+  const g = game(fixture("planet", 1190, 1660), {}, { music });
+  g.start(); g.press("z");
+  assert.equal(tracks.at(-1), "battle");
+  battleAction(g, "flee");
+  assert.equal(tracks.at(-1), "main");
 });
 
 test("la mappa a livelli seleziona entità e salva un waypoint con indicatore", () => {

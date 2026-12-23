@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BEAT = 60 / 90, BAR = BEAT * 4, LOOP_BARS = 48;
+  const BEAT = 60 / 90, BAR = BEAT * 4, BATTLE_BEAT = 60 / 156, BATTLE_BAR = BATTLE_BEAT * 4, LOOP_BARS = 48;
   const chords = [
     [45, 52, 57, 60], [41, 48, 53, 57],
     [36, 48, 52, 55], [43, 50, 55, 59]
@@ -50,14 +50,30 @@
       }
     }
 
+    function scheduleBattleBar(active, bar, start) {
+      const chord = chords[bar % chords.length];
+      for (let beat = 0; beat < 4; beat++) {
+        const time = start + beat * BATTLE_BEAT;
+        voice(active.dry, chord[0] - 12, time, BATTLE_BEAT * .42, .075, "sawtooth", .006, .08, 420);
+        voice(active.dry, chord[0] - 24, time, BATTLE_BEAT * .18, .085, "sine", .003, .12, 180);
+        if (beat === 1 || beat === 3) {
+          voice(active.wet, chord[2] + 12, time, BATTLE_BEAT * .28, .018, "triangle", .004, .18, 1800);
+        }
+      }
+      for (const beat of [1.5, 3.5]) {
+        voice(active.wet, chord[1] + 12, start + beat * BATTLE_BEAT, BATTLE_BEAT * .2, .012, "square", .002, .09, 1200);
+      }
+    }
+
     function pump(active) {
       if (session !== active) return;
       while (active.nextTime < context.currentTime + 1) {
         // A throttled tab must not enqueue a backlog of notes on return.
-        if (active.nextTime < context.currentTime - BAR) active.nextTime = context.currentTime + .05;
-        scheduleBar(active, active.bar, active.nextTime);
+        if (active.nextTime < context.currentTime - active.barDuration) active.nextTime = context.currentTime + .05;
+        if (active.track === "battle") scheduleBattleBar(active, active.bar, active.nextTime);
+        else scheduleBar(active, active.bar, active.nextTime);
         active.bar = (active.bar + 1) % LOOP_BARS;
-        active.nextTime += BAR;
+        active.nextTime += active.barDuration;
       }
     }
 
@@ -70,9 +86,10 @@
     }
 
     function start(track = "main") {
-      if (track !== "main") throw new Error(`Traccia musicale sconosciuta: ${track}`);
+      if (track !== "main" && track !== "battle") throw new Error(`Traccia musicale sconosciuta: ${track}`);
       try {
-        if (session) { resume(session); return; }
+        if (session?.track === track) { resume(session); return; }
+        if (session) stop();
         const Audio = window.AudioContext || window.webkitAudioContext;
         if (!Audio) throw new Error("Web Audio non disponibile");
         context ||= new Audio();
@@ -84,7 +101,7 @@
           for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 3;
         }
         reverb.buffer = impulse;
-        echo.delayTime.value = BEAT * 1.5; feedback.gain.value = .2;
+        echo.delayTime.value = (track === "battle" ? BATTLE_BEAT : BEAT) * 1.5; feedback.gain.value = .2;
         wet.connect(master); dry.connect(master);
         wet.connect(reverb); reverb.connect(master);
         wet.connect(echo); echo.connect(feedback); feedback.connect(echo); echo.connect(master);
@@ -92,7 +109,10 @@
         const now = context.currentTime;
         master.gain.setValueAtTime(.0001, now);
         master.gain.linearRampToValueAtTime(volume * .32, now + 2);
-        const active = { master, wet, dry, reverb, echo, feedback, bar: 0, nextTime: now + .05, timer: null };
+        const active = {
+          track, master, wet, dry, reverb, echo, feedback, bar: 0,
+          barDuration: track === "battle" ? BATTLE_BAR : BAR, nextTime: now + .05, timer: null
+        };
         session = active;
         resume(active);
         pump(active);

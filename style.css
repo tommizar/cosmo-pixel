@@ -33,6 +33,14 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .legend-creature{color:#ff8bb5}.legend-resource{color:#53f578}.legend-relic{color:#dca7ff}.legend-planet{color:#52d7ff}.legend-player{color:#ffe762}
 .map-legend{max-width:180px;padding:4px 7px;border-radius:7px;background:#102e3bd9;color:#dbf5e8;font-size:8px;line-height:1.4;text-align:right}
 .map-marker.wormhole{background:#75e3ef}
+.planet-completion{padding:6px 9px;border:1px solid #ffe58b;border-radius:8px;background:#1a2934ed;color:#fff0a8;font-size:10px;font-weight:1000;letter-spacing:1px;text-align:right;text-shadow:0 1px 5px #071827}
+.planet-completion[hidden]{display:none}
+.boot-mode .dialog-card{border-color:#6edfc7;border-radius:8px;background:linear-gradient(145deg,#071923,#102b36);box-shadow:0 0 0 4px #071923,0 0 30px #4cdac455;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.boot-mode .dialog-kicker{color:#87f0d7}
+.boot-mode .dialog h2{color:#f5e7a9;letter-spacing:.08em}
+.boot-mode #dialog-text{min-height:3em;font-size:14px;line-height:1.55}
+.boot-mode .pc-action{border-color:#69c9b5;background:#12343a;color:#cffff0}
+@media(max-width:600px){.planet-completion{font-size:9px;padding:5px 7px}.boot-mode .dialog h2{font-size:18px}.boot-mode #dialog-text{font-size:12px}}
 @keyframes sector-transition{from{opacity:.15}to{opacity:1}}
 .sector-transition{animation:sector-transition .6s ease-out}
 .dialog-card{touch-action:pan-y;overscroll-behavior:contain}
