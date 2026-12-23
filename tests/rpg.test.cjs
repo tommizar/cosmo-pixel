@@ -587,28 +587,30 @@ test("wormhole richiede conferma esplicita, salva la scoperta e consente il rito
   clickPcAction(g, "hub:resume");
   assert.equal(g.saved().exploration.system, "origine");
   g.press("z"); clickPcAction(g, "transit:confirm");
-  assert.equal(g.saved().exploration.system, "soglia");
-  assert.deepEqual(g.saved().exploration.systems, ["origine", "soglia"]);
+  assert.equal(g.saved().exploration.system, "abisso");
+  assert.deepEqual(g.saved().exploration.systems, ["origine", "abisso"]);
   const back = game(fixture("space", 220, 1000, { ...g.saved(), player: { x: 220, y: 1000 } }));
   back.start(); back.press("z"); clickPcAction(back, "transit:confirm");
   assert.equal(back.saved().exploration.system, "origine");
-  assert.deepEqual(back.saved().exploration.systems, ["origine", "soglia"]);
+  assert.deepEqual(back.saved().exploration.systems, ["origine", "abisso"]);
 });
 
-test("la rete dei wormhole collega entrambi gli universi senza perdere i settori", () => {
+test("i wormhole attraversano universi e i terminali collegano i settori locali", () => {
   let state = fixture("space", 1780, 1000, { visited: { space: [0, 1], planet: [] } });
-  for (const system of ["soglia", "specchio", "abisso", "origine"]) {
-    const g = game({ ...state, player: { x: 1780, y: 1000 } });
-    g.start(); g.press("z"); clickPcAction(g, "transit:confirm");
-    state = g.saved();
-    assert.equal(state.exploration.system, system);
-  }
-  assert.deepEqual(state.exploration.systems, ["origine", "soglia", "specchio", "abisso"]);
-  assert.ok(state.visited.space.includes(0));
-  assert.ok(state.visited.space.includes(1));
+  const gate = game(state); gate.start(); gate.press("z"); clickPcAction(gate, "transit:confirm");
+  state = gate.saved();
+  const terminal = game({ ...state, player: { x: 600, y: 1000 } });
+  terminal.start(); terminal.press("z");
+  assert.ok(!findAction(terminal, "sector:origine:1"));
+  clickPcAction(terminal, "sector:specchio:2");
+  state = terminal.saved();
+  assert.equal(state.exploration.sector, "specchio:2");
+  assert.deepEqual(state.exploration.systems, ["origine", "abisso", "specchio"]);
+  assert.ok(state.exploration.sectorAreas["origine:1"].includes(0));
+  assert.ok(state.exploration.sectorAreas["origine:1"].includes(1));
   const restored = game(null, { [key]: JSON.stringify(state) });
   restored.start(); restored.press("Enter"); clickPcAction(restored, "hub:journal");
-  assert.match(restored.node("dialog-text").textContent, /Universi 2\/2 · sistemi 4\/4/);
+  assert.match(restored.node("dialog-text").textContent, /Universi 2\/2 · sistemi 3\/4/);
 });
 
 test("echi, sonde, nodi e mappa si sincronizzano con diario e salvataggio", () => {
@@ -617,7 +619,9 @@ test("echi, sonde, nodi e mappa si sincronizzano con diario e salvataggio", () =
   assert.deepEqual(echo.saved().exploration.echoes, ["origine"]);
   echo.press("Enter"); clickPcAction(echo, "hub:map");
   assert.match(echo.node("dialog-text").textContent, /UNIVERSO ORIGINE · parziale/);
-  assert.match(echo.node("dialog-text").textContent, /Sistema Specchio · inesplorato/);
+  assert.match(echo.node("dialog-text").textContent, /Sistema Specchio · Settore 1 · inesplorato/);
+  assert.match(echo.node("dialog-text").textContent, /Satellite 1 · inesplorato/);
+  assert.match(echo.node("dialog-text").textContent, /Asteroide 1 · inesplorato/);
   clickPcAction(echo, "hub:menu"); clickPcAction(echo, "hub:journal");
   assert.match(echo.node("dialog-text").textContent, /Echi 1\/4/);
 
@@ -630,12 +634,95 @@ test("echi, sonde, nodi e mappa si sincronizzano con diario e salvataggio", () =
   assert.equal(node.saved().exploration.nodes.verdalia, 1);
   assert.equal(node.saved().materials.polymer, 0);
   node.press("z");
+  assert.equal(node.saved().exploration.nodes.verdalia, 3);
+  assert.equal(node.saved().materials.polymer, 0);
+  node.press("z");
   assert.equal(node.saved().materials.polymer, 2);
   assert.equal(node.saved().exploration.nodes.verdalia, 2);
+  assert.ok(node.saved().relics.includes("relic-core:verdalia"));
   const restored = game(null, node.shared);
   restored.start(); restored.press("Enter"); clickPcAction(restored, "hub:journal");
   assert.match(restored.node("dialog-text").textContent, /scansioni 1\/20/i);
   assert.match(restored.node("dialog-text").textContent, /Stasi & Sintesi: 2\/10/);
+  assert.match(restored.node("dialog-text").textContent, /Archivio di Verdalia/);
+});
+
+test("satelliti e asteroidi sono visitabili, privi di creature e persistono nella mappa", () => {
+  for (const [x, y, id] of [[680, 1550, "origine:1:satellite"], [1350, 320, "origine:1:asteroide"]]) {
+    const g = game(fixture("space", x, y));
+    g.start(); g.press("z");
+    assert.equal(g.saved().world, "body");
+    assert.equal(g.saved().exploration.body, id);
+    assert.ok(g.saved().exploration.bodies.includes(id));
+    assert.ok(!g.node("minimap").children.flatMap(tile => tile.children || []).some(item => item.className === "map-marker creature"));
+    const sign = game({ ...g.saved(), player: { x: 860, y: 1130 } });
+    sign.start(); sign.press("z");
+    assert.match(sign.node("dialog-title").textContent, /Terminale/);
+    const restored = game(null, sign.shared);
+    restored.start(); restored.press("Enter"); clickPcAction(restored, "hub:map");
+    assert.match(restored.node("dialog-text").textContent, new RegExp(`${id.includes("satellite") ? "Satellite" : "Asteroide"} 1 · parziale`));
+    const ship = game({ ...sign.saved(), player: { x: 950, y: 1280 } });
+    ship.start(); ship.press("z");
+    assert.equal(ship.saved().world, "space");
+    assert.equal(ship.saved().exploration.sector, "origine:1");
+  }
+});
+
+test("estrazione ambientale richiede fasi distinte e conserva le reliquie anche dai vecchi nodi", () => {
+  for (const [id, system, first, second] of [
+    ["verdalia", "origine", /Galleria/, /Pozzo/],
+    ["talassa", "soglia", /Fondale localizzato/, /Fondale raggiunto/],
+    ["umbra", "soglia", /Atmosfera analizzata/, /Atmosfera filtrata/]
+  ]) {
+    const g = game(planetFixture(id, system, { player: { x: 1100, y: 1020 } }));
+    g.start(); g.press("z");
+    assert.match(g.node("notice").textContent, first);
+    g.press("z"); assert.match(g.node("notice").textContent, second);
+    assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
+    g.press("z"); assert.match(g.node("dialog-title").textContent, new RegExp(`Archivio di`, "i"));
+    const state = g.saved();
+    assert.ok(state.relics.includes(`relic-core:${id}`));
+    const restored = game({ ...state, player: { x: 1100, y: 1020 } });
+    restored.start(); restored.press("z");
+    assert.deepEqual(restored.saved().materials, state.materials);
+    assert.deepEqual(restored.saved().relics, state.relics);
+  }
+  const old = planetFixture("verdalia", "origine");
+  old.player = { x: 1100, y: 1020 }; old.exploration.nodes.verdalia = 2;
+  const g = game(old); g.start(); g.press("z");
+  assert.ok(g.saved().relics.includes("relic-core:verdalia"));
+  assert.equal(g.saved().materials.polymer, 0);
+});
+
+test("migrazione conserva il pianeta nel secondo settore e i detriti già raccolti", () => {
+  const old = planetFixture("cineria", "origine");
+  old.destroyed = ["planet:cineria:planet-2-1-2"];
+  const g = game(old); g.start();
+  assert.equal(g.saved().exploration.sector, "origine:2");
+  assert.ok(g.saved().exploration.sectors.includes("origine:2"));
+  assert.ok(g.saved().destroyed.includes("planet:cineria:planet-2-1-2"));
+  const space = fixture("space", 800, 800, {
+    destroyed: ["space:soglia:space-first"],
+    exploration: { ...old.exploration, system: "soglia", planet: "talassa", systems: ["origine", "soglia"], planets: ["talassa"] }
+  });
+  const restored = game(space); restored.start(); restored.press("z");
+  assert.equal(restored.saved().materials.metal, 0);
+  assert.deepEqual(restored.saved().destroyed, ["space:soglia:space-first"]);
+});
+
+test("ogni settore nella mappa contiene due o tre pianeti e un satellite", () => {
+  const g = game(fixture("space", 800, 1000));
+  g.start(); g.press("Enter"); clickPcAction(g, "hub:map");
+  const text = g.node("dialog-text").textContent;
+  const sections = text.split("\n").filter(line => / · Settore [12] · /.test(line));
+  assert.equal(sections.length, 8);
+  const groups = text.split(/\n  [^\n]* · Settore [12] · [^\n]*/).slice(1);
+  for (const group of groups) {
+    const planets = group.match(/    Pianeta /g) || [];
+    assert.ok(planets.length === 2 || planets.length === 3);
+    assert.equal((group.match(/    Satellite /g) || []).length, 1);
+    assert.ok((group.match(/    Asteroide /g) || []).length <= 1);
+  }
 });
 
 test("nessuna creatura nello spazio e una sola creatura per pianeta", () => {
