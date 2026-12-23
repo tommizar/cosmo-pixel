@@ -240,7 +240,7 @@
   let stickPointer = null, stickX = 0, stickY = 0, shot = 0, last = 0, elapsed = 0, noticeUntil = 0;
   const noticeQueue = [];
   let bullets = [], particles = [], battle = null, pcSection = "board", selectedModule = null;
-  let mapPath = { universe: null, system: null, sector: null, selected: null }, resetPending = false, minimapCompact = false;
+  let mapPath = { universe: null, system: null, sector: null, selected: null, focus: 0, focusId: null }, mapNodeButtons = [], battleActionButtons = [], battleActionIndex = 0, captureConfirmPending = false, resetPending = false, minimapCompact = false;
   let introIndex = -1, battleView = false, lastBattleMessage = "", audioContext = null, audioFailed = false;
 
   const pcActions = document.getElementById("pc-actions");
@@ -412,23 +412,24 @@
   const materialNode = { x: 1100, y: 1020 };
   const wormholes = [{ x: 220, y: 1000, direction: -1 }, { x: 1780, y: 1000, direction: 1 }];
   const sectorTerminal = { x: 600, y: 1000 };
-  let pendingTransit = null;
+  let pendingTransit = null, pendingAction = null, signDialogOpen = false, signInputLockUntil = 0;
   function currentSigns() {
+    const survey = areaSurveySummary();
     if (save.world === "space") {
-      return route.sector === "origine:1" ? spaceSigns : [{
+      return route.sector === "origine:1" ? spaceSigns.map(sign => ({ ...sign, text: `${survey}\n\n${sign.text}` })) : [{
         x: 800, y: 920, title: "Boa di settore",
-        text: `${sectorById.get(route.sector).name}: telemetria orbitale e detriti classificati.\n\nIl vuoto non dà indicazioni. Questa latta almeno ci prova.`
+        text: `${sectorById.get(route.sector).name}\n${survey}\n\nIl vuoto non dà indicazioni. Questa latta almeno ci prova.`
       }];
     }
     if (save.world === "body") return [{
       x: 860, y: 1130, title: `Terminale · ${bodyById.get(route.body).name}`,
-      text: "Superficie priva di biosfera: recupero di rottami e materiali comuni autorizzato.\n\nUna pietra senza opinioni. Finalmente compagnia decente."
+      text: `${survey}\n\nSuperficie priva di biosfera: recupero di rottami e materiali comuni autorizzato.\n\nUna pietra senza opinioni. Finalmente compagnia decente.`
     }];
-    if (route.planet === "verdalia") return planetSigns;
+    if (route.planet === "verdalia") return planetSigns.map(sign => ({ ...sign, text: `${survey}\n\n${sign.text}` }));
     const planet = planetById.get(route.planet);
     return [{
       x: 860, y: 1130, title: `Terminale · ${planet.name}`,
-      text: `Ambiente ${planet.environment}. ${extraction[planet.environment][0]} Il deposito contiene dati e reliquie rare.\n\nLa geologia non mente. Nasconde solo tutto sotto una montagna di merda.`
+      text: `${survey}\n\nAmbiente ${planet.environment}. ${extraction[planet.environment][0]} Il deposito contiene dati e reliquie rare.\n\nLa geologia non mente. Nasconde solo tutto sotto una montagna di merda.`
     }];
   }
 
@@ -479,6 +480,28 @@
     if (row <= 1 && col >= 2) return "FORESTA FRIZZANTE";
     if (row >= 2 && col >= 2) return "PALUDE APPICCICOSA";
     return row >= 2 && col <= 1 ? "PIANURE DELLA NAVE" : "COLLINE DI VERDALIA";
+  }
+  function areaSurveySummary() {
+    const area = areaName();
+    const index = cellAt(save.player.x, save.player.y);
+    const resources = new Set(currentRocks()
+      .filter(rock => cellAt(rock.x, rock.y) === index)
+      .map(rock => ({ polymer: "bio-polimeri", metal: "ferro", crystal: "cristalli", isotope: "isotopi" })[rock.material]));
+    if (save.world === "planet" && cellAt(materialNode.x, materialNode.y) === index &&
+        !save.relics.includes(`relic-core:${journey.planet}`)) resources.add("nodo");
+    const resourceSummary = [...resources].slice(0, 3).join("/") || "detriti";
+    const fauna = save.world === "planet" ? currentCreatures().length : 0;
+    const rare = resources.has("cristalli") || resources.has("isotopi") || resources.has("nodo");
+    const rarity = rare ? "Raro / Segnale anomalo" : fauna ? "Non comune" : "Comune";
+    const environment = save.world === "planet" ? planetById.get(journey.planet).environment : "";
+    const risk = save.world === "body" ? "basso" : environment === "gassoso" ? "alto" :
+      environment === "oceanico" || area === "PALUDE APPICCICOSA" ? "medio" : "basso";
+    const comment = area === "FERROX" ? "La ruggine ha un reparto IT."
+      : area === "LUNARGA" ? "Le cupole hanno mollato prima di noi."
+      : area === "PALUDE APPICCICOSA" ? "Il fango sta già chiedendo un anticipo."
+      : save.world === "space" ? "Il vuoto non fa straordinari."
+      : "La geologia tace. Per ora.";
+    return `Risorse: ${resourceSummary} · Fauna: ${fauna} · Rarità: ${rarity} · Rischio: ${risk} · ${comment}`;
   }
   let renderedMapCell = -1;
   function updateHud() {
@@ -532,6 +555,7 @@
     const newCell = !areas.includes(cell);
     if (newCell) { areas.push(cell); dirty = true; refreshBlackBoxProgress(); }
     if (newCell || cell !== renderedMapCell) updateHud();
+    if (newCell && state === "playing" && !dialogOpen) flashCompact(`${areaName()} · ${areaSurveySummary()}`);
   }
   function showNotice(text, duration = 3.5) {
     notice.classList.remove("notice-compact");
@@ -613,7 +637,10 @@
       document.getElementById("dialog-close").hidden = true; pcActions.hidden = false;
       renderBattle(lastBattleMessage); return;
     }
-    pendingTransit = null; battleScene.hidden = true; notice.classList.remove("battle-toast");
+    if (signDialogOpen) {
+      signDialogOpen = false; pendingAction = null; signInputLockUntil = elapsed + .3;
+    }
+    pendingTransit = null; captureConfirmPending = false; battleActionButtons = []; battleScene.hidden = true; notice.classList.remove("battle-toast");
     battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode", "map-mode"); mapView.hidden = true; document.getElementById("dialog-text").hidden = false; closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true;
   }
   function nearby() {
@@ -783,7 +810,7 @@
       bodies.filter(body => body.sector === sector.id).every(body => bodyStatus(body) === "completato") ? "completato" : "parziale";
   }
   function openMap() {
-    mapPath = { universe: null, system: null, sector: null, selected: null };
+    mapPath = { universe: null, system: null, sector: null, selected: null, focus: 0, focusId: null };
     openDialog("RETE DI SCOPERTA", "Mappa generale", "");
     dialog.classList.add("map-mode");
     document.getElementById("dialog-text").hidden = true;
@@ -793,79 +820,186 @@
   function mapStatus(kind, item) {
     if (kind === "universe") {
       const members = systems.filter(system => system.universe === item.name);
-      return members.every(system => journey.systems.includes(system.id)) ? "parziale" : journey.systems.some(system => members.some(member => member.id === system)) ? "parziale" : "inesplorato";
+      const statuses = members.map(system => mapStatus("system", system));
+      return statuses.every(status => status === "completato") ? "completato" :
+        statuses.some(status => status !== "inesplorato") ? "parziale" : "inesplorato";
     }
     if (kind === "system") {
       const members = sectors.filter(sector => sector.system === item.id);
-      if (!members.some(sector => journey.sectors.includes(sector.id))) return "inesplorato";
-      return members.every(sector => sectorStatus(sector) === "completato") ? "completato" : "parziale";
+      const statuses = members.map(sectorStatus);
+      return statuses.every(status => status === "completato") ? "completato" :
+        statuses.some(status => status !== "inesplorato") ? "parziale" : "inesplorato";
     }
     if (kind === "sector") return sectorStatus(item);
     if (kind === "planet") return planetStatus(item);
     return bodyStatus(item);
   }
-  function mapNode(kind, item, action, status) {
+  function discoveredSector(kind, item) {
+    const candidates = kind === "sector" ? [item]
+      : kind === "system" ? sectors.filter(sector => sector.system === item.id)
+      : kind === "universe" ? sectors.filter(sector => systemById.get(sector.system).universe === item.name)
+      : [];
+    return candidates.find(sector => sector.id === route.sector && sectorStatus(sector) !== "inesplorato") ||
+      candidates.find(sector => sectorStatus(sector) !== "inesplorato") || null;
+  }
+  function mapDestination(kind, item, status = mapStatus(kind, item)) {
+    const leaf = kind === "planet" || kind === "body";
+    const sector = leaf ? sectorById.get(item.sector) : kind === "sector" ? item : discoveredSector(kind, item);
+    return {
+      id: item.id, kind, label: item.name, status,
+      sector: sector?.id || null,
+      x: leaf ? item.x : sectorTerminal.x,
+      y: leaf ? item.y : sectorTerminal.y,
+      destinationKind: leaf ? kind : "sector"
+    };
+  }
+  function mapRouteActive(kind, item) {
+    const sector = route.waypoint && sectorById.get(route.waypoint.sector);
+    if (!sector) return false;
+    if (kind === "universe") return systemById.get(sector.system).universe === item.name;
+    if (kind === "system") return sector.system === item.id;
+    if (kind === "sector") return sector.id === item.id;
+    return item.sector === sector.id && route.waypoint.label === item.name;
+  }
+  function mapNode(kind, item, action, status, index) {
     const button = pcButton("", action);
-    button.className = `map-node status-${status}${mapPath.selected?.id === item.id ? " is-selected" : ""}`;
-    button.append(pcElement("span", "map-node-kind", kind.toUpperCase()),
-      pcElement("strong", "map-node-name", item.name),
-      pcElement("span", "map-node-state", status));
+    const routeActive = mapRouteActive(kind, item);
+    button.className = `map-node status-${status}${index === mapPath.focus ? " is-selected" : ""}${routeActive ? " is-route-active" : ""}`;
+    button.dataset.mapId = item.id;
+    button.dataset.mapIndex = String(index);
+    button.setAttribute("aria-label", `${kind} ${item.name}, ${status}${routeActive ? ", rotta attiva" : ""}${status === "inesplorato" ? ", viaggio bloccato" : ""}`);
+    button.append(pcElement("strong", "map-node-name", item.name),
+      pcElement("span", "map-node-state", status === "inesplorato" ? "INESPLORATO" : status.toUpperCase()));
     if (kind === "planet") button.append(pcElement("small", "map-node-meta", item.environment));
     if (kind === "body") button.append(pcElement("small", "map-node-meta", item.type));
     return button;
   }
+  function moveMapFocus(direction) {
+    const available = mapNodeButtons.map((button, index) => button.disabled ? -1 : index).filter(index => index >= 0);
+    if (!available.length) return;
+    const current = available.indexOf(mapPath.focus);
+    const next = current < 0 ? 0 : (current + direction + available.length) % available.length;
+    mapPath.focus = available[next];
+    mapNodeButtons.forEach((button, index) => {
+      button.classList.remove("is-selected");
+      if (index === mapPath.focus) button.classList.add("is-selected");
+    });
+  }
+  function activateMapFocus() {
+    const button = mapNodeButtons[mapPath.focus];
+    if (button && !button.disabled) button.click();
+  }
+  function selectMapNode(kind, item) {
+    const status = mapStatus(kind, item);
+    if (status === "inesplorato") flashCompact(`INESPLORATO · ${item.name}: puoi consultare i dati, non viaggiare.`);
+    mapPath.selected = mapDestination(kind, item, status);
+    mapPath.focusId = item.id;
+    if (kind === "universe") {
+      mapPath.universe = item.name; mapPath.system = null; mapPath.sector = null;
+    } else if (kind === "system") {
+      mapPath.system = item.id; mapPath.sector = null;
+    } else if (kind === "sector") mapPath.sector = item.id;
+    renderMap();
+  }
+  function mapGoBack() {
+    if (mapPath.sector) {
+      mapPath.focusId = mapPath.sector;
+      mapPath.sector = null; mapPath.selected = null;
+    } else if (mapPath.system) {
+      mapPath.focusId = mapPath.system;
+      mapPath.system = null; mapPath.selected = null;
+    } else if (mapPath.universe) {
+      mapPath.focusId = mapPath.universe;
+      mapPath.universe = null; mapPath.selected = null;
+    } else {
+      openHub(); return;
+    }
+    renderMap();
+  }
   function renderMap() {
     const mapItems = [];
-    const crumbs = pcElement("nav", "map-breadcrumbs");
-    crumbs.append(pcButton("UNIVERSI", "map:root"));
-    if (mapPath.universe) crumbs.append(pcButton(systemById.get(mapPath.system || systems.find(item => item.universe === mapPath.universe).id).universe, "map:universe-up"));
-    if (mapPath.system) crumbs.append(pcButton(systemById.get(mapPath.system).name, "map:system-up"));
-    if (mapPath.sector) crumbs.append(pcButton(sectorById.get(mapPath.sector).name, "map:sector-up"));
-    const network = pcElement("div", "map-network");
     let heading;
     if (mapPath.sector) {
       heading = sectorById.get(mapPath.sector).name;
       for (const item of planets.filter(entry => entry.sector === mapPath.sector)) {
-        mapItems.push(mapNode("planet", item, `map:select:planet:${item.id}`, planetStatus(item)));
+        mapItems.push({ kind: "planet", item, action: `map:select:planet:${item.id}`, status: planetStatus(item) });
       }
       for (const item of bodies.filter(entry => entry.sector === mapPath.sector)) {
-        mapItems.push(mapNode("body", item, `map:select:body:${item.id}`, bodyStatus(item)));
+        mapItems.push({ kind: "body", item, action: `map:select:body:${item.id}`, status: bodyStatus(item) });
       }
     } else if (mapPath.system) {
       heading = systemById.get(mapPath.system).name;
       for (const item of sectors.filter(entry => entry.system === mapPath.system)) {
-        mapItems.push(mapNode("settore", item, `map:sector:${item.id}`, sectorStatus(item)));
+        mapItems.push({ kind: "sector", item, action: `map:sector:${item.id}`, status: sectorStatus(item) });
       }
     } else if (mapPath.universe) {
       heading = `UNIVERSO ${mapPath.universe.toUpperCase()}`;
       for (const item of systems.filter(entry => entry.universe === mapPath.universe)) {
-        mapItems.push(mapNode("sistema", item, `map:system:${item.id}`, mapStatus("system", item)));
+        mapItems.push({ kind: "system", item, action: `map:system:${item.id}`, status: mapStatus("system", item) });
       }
     } else {
       heading = "SCEGLI UN UNIVERSO";
       for (const name of ["Origine", "Specchio"]) {
         const item = { id: name, name };
-        mapItems.push(mapNode("universo", item, `map:universe:${name}`, mapStatus("universe", item)));
+        mapItems.push({ kind: "universe", item, action: `map:universe:${name}`, status: mapStatus("universe", item) });
       }
     }
-    network.append(...mapItems);
+    mapPath.focus = Math.max(0, mapItems.findIndex(entry => entry.item.id === mapPath.focusId));
+    const network = pcElement("div", "map-network");
+    mapNodeButtons = mapItems.map((entry, index) => mapNode(entry.kind, entry.item, entry.action, entry.status, index));
+    network.append(...mapNodeButtons);
     const title = pcElement("h3", "map-level-title", heading);
-    const description = pcElement("p", "map-description", mapPath.sector
-      ? "Seleziona un pianeta, satellite o asteroide per consultarne la scoperta e tracciare una rotta."
-      : "Apri un livello della rete. Il buio non è assenza di contenuto: è solo ciò che non hai ancora mappato.");
+    const path = ["UNIVERSI", mapPath.universe, mapPath.system && systemById.get(mapPath.system).name,
+      mapPath.sector && sectorById.get(mapPath.sector).name].filter(Boolean).join(" / ");
+    const crumbs = pcElement("div", "map-breadcrumbs", path);
+    const description = pcElement("p", "map-description", "Cerchi gialli: esplorati o parziali. Cerchi scuri: inesplorati; puoi consultarli, non usarli per viaggiare. Frecce selezionano, A apre, B torna indietro.");
     const children = [crumbs, title, network, description];
-    if (mapPath.sector) {
-      const sector = sectorById.get(mapPath.sector);
-      children.push(pcButton(`IMPOSTA ROTTA AL TERMINALE · ${sector.name}`, `map:select:sector:${sector.id}`));
-    }
     if (mapPath.selected) {
       const target = mapPath.selected;
-      children.push(pcElement("p", "map-selection", `${target.label} · ${target.status} · ${sectorById.get(target.sector).name}`));
-      children.push(pcButton(`IMPOSTA ROTTA · ${target.label}`, "map:waypoint"));
+      const targetSector = target.sector && sectorById.get(target.sector);
+      children.push(pcElement("p", "map-selection", `${target.label} · ${target.status} · ${targetSector ? targetSector.name : "nessuna rotta scoperta"}`));
+      children.push(pcButton(`IMPOSTA ROTTA · ${target.label}`, "map:waypoint", target.status === "inesplorato" || !targetSector));
+      children.push(pcButton(`VIAGGIA ORA · ${target.label}`, "map:travel", target.status === "inesplorato" || !targetSector));
     }
-    children.push(pcButton("← MENU START", "hub:menu"));
+    children.push(pcButton("B · INDIETRO", "map:back"));
     mapView.replaceChildren(...children);
     pcActions.hidden = true;
+  }
+  function travelToMapTarget(target) {
+    if (!target || target.status === "inesplorato") {
+      flashCompact(`INESPLORATO · ${target?.label || "destinazione"}: viaggio bloccato.`);
+      return;
+    }
+    const sector = target.sector && sectorById.get(target.sector);
+    if (!sector || sectorStatus(sector) === "inesplorato") {
+      flashCompact(`ROTTA NON DISPONIBILE · ${target.label} non ha un settore scoperto.`);
+      return;
+    }
+    journey.system = sector.system;
+    route.sector = sector.id;
+    if (!journey.systems.includes(sector.system)) journey.systems.push(sector.system);
+    if (!route.sectors.includes(sector.id)) route.sectors.push(sector.id);
+    if (target.destinationKind === "planet") {
+      journey.planet = target.id;
+      save.world = "planet";
+      journey.returnPosition = { x: sectorTerminal.x, y: sectorTerminal.y + 120 };
+      save.player = { x: 950, y: 1190 };
+    } else if (target.destinationKind === "body") {
+      route.body = target.id;
+      save.world = "body";
+      journey.returnPosition = { x: sectorTerminal.x, y: sectorTerminal.y + 120 };
+      save.player = { x: 950, y: 1190 };
+    } else {
+      save.world = "space";
+      save.player = { x: sectorTerminal.x, y: sectorTerminal.y + 100 };
+    }
+    save.heading = { x: 0, y: -1 };
+    route.waypoint = null;
+    bullets = []; particles = []; resetJoystick(); bindAreas();
+    closeDialog();
+    canvas.classList.remove("sector-transition"); void canvas.offsetWidth; canvas.classList.add("sector-transition");
+    dirty = true; discover(); updateHud(); persist(); sound(220);
+    flashCompact(`${areaName()} · ${areaSurveySummary()}`);
   }
   function openSettings() {
     openDialog("SISTEMA", "Impostazioni", "");
@@ -1054,6 +1188,7 @@
     if (selectedModule) renderModule();
   }
   function openPc(section = "board") {
+    if (signDialogOpen || pendingAction === "read-sign" || elapsed < signInputLockUntil) return;
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
     closeModule(); pcSection = section; battleView = false; dialog.classList.remove("battle-mode"); dialog.classList.add("pc-mode");
     document.getElementById("dialog-close").hidden = false;
@@ -1084,37 +1219,40 @@
       }
       return;
     }
-    if (action === "map:root") { mapPath = { universe: null, system: null, sector: null, selected: null }; renderMap(); return; }
-    if (action === "map:universe-up") { mapPath.system = null; mapPath.sector = null; mapPath.selected = null; renderMap(); return; }
-    if (action === "map:system-up") { mapPath.sector = null; mapPath.selected = null; renderMap(); return; }
-    if (action === "map:sector-up") { mapPath.selected = null; renderMap(); return; }
+    if (action === "map:root") { mapPath = { universe: null, system: null, sector: null, selected: null, focus: 0, focusId: null }; renderMap(); return; }
+    if (action === "map:back" || action === "map:universe-up" || action === "map:system-up" || action === "map:sector-up") { mapGoBack(); return; }
     if (action.startsWith("map:universe:")) {
-      mapPath = { universe: action.slice(13), system: null, sector: null, selected: null }; renderMap(); return;
+      const name = action.slice(13);
+      selectMapNode("universe", { id: name, name }); return;
     }
     if (action.startsWith("map:system:")) {
-      mapPath.system = action.slice(11); mapPath.sector = null; mapPath.selected = null; renderMap(); return;
+      const item = systemById.get(action.slice(11));
+      if (item) selectMapNode("system", item); return;
     }
     if (action.startsWith("map:sector:")) {
-      mapPath.sector = action.slice(11); mapPath.selected = null; renderMap(); return;
+      const item = sectorById.get(action.slice(11));
+      if (item) selectMapNode("sector", item); return;
     }
     if (action.startsWith("map:select:")) {
       const [kind, ...idParts] = action.slice("map:select:".length).split(":");
       const id = idParts.join(":");
       const item = kind === "planet" ? planetById.get(id) : kind === "body" ? bodyById.get(id) : sectorById.get(id);
       if (!item) return;
-      mapPath.selected = {
-        id: item.id, kind, label: item.name, sector: kind === "planet" || kind === "body" ? item.sector : item.id,
-        x: kind === "sector" ? sectorTerminal.x : item.x, y: kind === "sector" ? sectorTerminal.y : item.y,
-        status: mapStatus(kind, item)
-      };
-      renderMap(); return;
+      selectMapNode(kind, item); return;
     }
     if (action === "map:waypoint" && mapPath.selected) {
-      route.waypoint = { ...mapPath.selected };
+      if (mapPath.selected.status === "inesplorato" || !mapPath.selected.sector) {
+        flashCompact(`INESPLORATO · ${mapPath.selected.label}: rotta bloccata.`); return;
+      }
+      route.waypoint = {
+        label: mapPath.selected.label, sector: mapPath.selected.sector,
+        x: mapPath.selected.x, y: mapPath.selected.y
+      };
       dirty = true; persist(); updateWaypointIndicator(); closeDialog(); sound(620);
       flash(`ROTTA IMPOSTATA · ${route.waypoint.label}`);
       return;
     }
+    if (action === "map:travel") { travelToMapTarget(mapPath.selected); return; }
     if ((action === "transit:confirm" && pendingTransit !== null || action.startsWith("sector:")) && save.world === "space") {
       const destination = action === "transit:confirm" ? pendingTransit : action.slice(7);
       const target = sectorById.get(destination);
@@ -1130,7 +1268,7 @@
       bullets = []; particles = []; resetJoystick(); closeDialog();
       canvas.classList.remove("sector-transition"); void canvas.offsetWidth; canvas.classList.add("sector-transition");
       dirty = true; discover(); updateHud(); persist(); sound(220);
-      flash(`${systemById.get(journey.system).universe.toUpperCase()} · ${target.name}`);
+      flashCompact(`${systemById.get(journey.system).universe.toUpperCase()} · ${areaName()} · ${areaSurveySummary()}`);
       return;
     }
     if (action === "settings:sfx") { save.settings.sfx = !save.settings.sfx; dirty = true; persist(); openSettings(); sound(); return; }
@@ -1226,17 +1364,31 @@
   }
   function nearbyInteraction() {
     const item = nearby(), target = nearbyCreature();
-    return target && (!item || target.distance < item.distance) ? { kind: "creature", ...target } : item;
+    const creatureTarget = target ? { kind: "creature", ...target } : null;
+    if (!item) return creatureTarget;
+    if (!creatureTarget) return item;
+    if (creatureTarget.distance < item.distance) return creatureTarget;
+    if (item.distance < creatureTarget.distance) return item;
+    return item.kind === "sign" ? item : creatureTarget;
   }
-  function captureCreature() {
-    if (battle) { battleAction("capture"); return; }
-    flash("CAPSULA · Usa A per ingaggiare una creatura.");
-  }
-  function battleButton(text, action) {
+  function battleButton(text, action, index) {
     const button = document.createElement("button");
-    button.className = "pc-action"; button.textContent = text; button.dataset.battleAction = action;
-    button.addEventListener("click", () => battleAction(action));
+    button.className = `pc-action${index === battleActionIndex ? " is-focused" : ""}`;
+    button.textContent = text; button.dataset.battleAction = action; button.dataset.battleIndex = String(index);
+    button.addEventListener("click", () => { battleActionIndex = index; battleAction(action); });
     return button;
+  }
+  function moveBattleFocus(direction) {
+    if (!battleActionButtons.length) return;
+    battleActionIndex = (battleActionIndex + direction + battleActionButtons.length) % battleActionButtons.length;
+    battleActionButtons.forEach((button, index) => {
+      button.classList.remove("is-focused");
+      if (index === battleActionIndex) button.classList.add("is-focused");
+    });
+  }
+  function activateBattleFocus() {
+    const button = battleActionButtons[battleActionIndex];
+    if (button && !button.disabled) button.click();
   }
   function renderBattle(message) {
     lastBattleMessage = message;
@@ -1280,14 +1432,21 @@
       : `Nave: ${battle.shipHp}/100 HP`;
     document.getElementById("dialog-text").textContent = `${message}\n\n${creature.name}: ${battle.hp}/${creature.maxHp} HP\n${allyStatus}\nSoglia di cattura: 1–${threshold} HP · Capsule: ${save.capsules}\nDebolezza: ${creature.weakness || "impulso di stasi"}${battle.window ? " · FINESTRA APERTA" : " · attendi la mossa firma"}`;
     const actions = [];
-    actions.push(battleButton("ATTACCO", "attack"));
-    actions.push(
-      battleButton("IMPULSO", "weak"),
-      battleButton("CAPSULA", "capture"),
-      battleButton("FUGA", "flee"));
-    for (const id of save.team) if (id !== battle.fighter && battle.teamHp[id] > 0) {
-      actions.push(battleButton(`CAMBIA · ${creatureById.get(id).name} (${battle.teamHp[id]} HP)`, `switch:${id}`));
+    if (captureConfirmPending) {
+      actions.push(battleButton("A · CONFERMA CAPSULA", "capture:confirm", 0));
+      actions.push(battleButton("B · ANNULLA", "capture:cancel", 1));
+      battleActionIndex = Math.min(battleActionIndex, 1);
+    } else {
+      actions.push(battleButton("ATTACCO", "attack", 0));
+      actions.push(battleButton("IMPULSO", "weak", 1));
+      actions.push(battleButton("CAPSULA", "capture", 2));
+      actions.push(battleButton("FUGA", "flee", 3));
+      for (const id of save.team) if (id !== battle.fighter && battle.teamHp[id] > 0) {
+        actions.push(battleButton(`CAMBIA · ${creatureById.get(id).name} (${battle.teamHp[id]} HP)`, `switch:${id}`, actions.length));
+      }
+      battleActionIndex = Math.min(battleActionIndex, actions.length - 1);
     }
+    battleActionButtons = actions;
     pcActions.replaceChildren(...actions);
   }
   function startBattle(creature) {
@@ -1306,6 +1465,7 @@
       turnOwner: opponentFirst ? "opponent" : "player", window: false, revived: false, guard: false,
       hinder: false, allyGuard: false, allyBoost: false, lastAction: "player"
     };
+    captureConfirmPending = false; battleActionIndex = 0;
     const intro = dialogue.introLinesByCreatureId?.[creature.id] ||
       dialogue.introLinesByRole?.[creature.role] || dialogue.defaultIntroLine ||
       `La telemetria di ${creature.name} non coincide con nessun modello biologico.`;
@@ -1342,7 +1502,22 @@
     } else { battle.lastAction = "opponent"; renderBattle(`${message}\n${action}`); }
   }
   function battleAction(action) {
-    if (!battle || battle.turnOwner !== "player") return;
+    if (!battle) return;
+    if (action === "capture:cancel") {
+      if (!captureConfirmPending) return;
+      captureConfirmPending = false; battleActionIndex = 2;
+      renderBattle("Uso della capsula annullato. Il turno resta tuo."); return;
+    }
+    if (action === "capture") {
+      if (battle.turnOwner !== "player") return;
+      captureConfirmPending = true; battleActionIndex = 0;
+      renderBattle("Capsula selezionata. Premi A per confermare oppure B per annullare."); return;
+    }
+    if (action === "capture:confirm") {
+      if (!captureConfirmPending || battle.turnOwner !== "player") return;
+      captureConfirmPending = false; action = "capture";
+    } else if (captureConfirmPending) return;
+    if (battle.turnOwner !== "player") return;
     sound(action === "capture" ? 740 : 560);
     const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
     if (action === "flee") { closeDialog(); flash("Ritirata completata. La creatura resta nel settore."); return; }
@@ -1401,9 +1576,12 @@
     if (dialogOpen) {
       if (introIndex >= 0) performPcAction("intro:next");
       else if (selectedModule) closeModule();
-      else if (!battleView) closeDialog();
+      else if (dialog.className.includes("map-mode")) activateMapFocus();
+      else if (battleView) activateBattleFocus();
+      else closeDialog();
       return;
     }
+    if (elapsed < signInputLockUntil) return;
     const item = nearbyInteraction();
     if (!item) {
       blockFire = false; fire(); return;
@@ -1413,7 +1591,11 @@
     sound(540);
     burst(item.x, item.y, "#80e8d2");
     if (item.kind === "resource") { collectResource(item); return; }
-    if (item.kind === "sign") openDialog("CARTELLO", item.title, item.text);
+    if (item.kind === "sign") {
+      pendingAction = "read-sign"; signDialogOpen = true; signInputLockUntil = elapsed + .18;
+      openDialog("CARTELLO", item.title, `${areaSurveySummary()}\n\n${item.text}`);
+      return;
+    }
     if (item.kind === "sector") {
       const universe = systemById.get(journey.system).universe;
       openDialog("BOA DI NAVIGAZIONE", "Terminale settori", `Universo ${universe}: seleziona un settore. Le coordinate non promettono un cazzo, ma sono precise.`);
@@ -1484,11 +1666,13 @@
       save.player = item.kind !== "ship" ? { x: 950, y: 1190 } : { ...journey.returnPosition };
       save.heading = { x: 0, y: -1 }; bullets = []; resetJoystick();
       dirty = true; discover(); updateHud(); persist();
-      flash(item.kind === "planet" ? `${planetById.get(journey.planet).name.toUpperCase()} · Ambiente ${planetById.get(journey.planet).environment}. Non leccare niente.` : item.kind === "body" ? `${item.name.toUpperCase()} · Rottami comuni. Nessuna biosfera.` : "SETTORE · Vuoto interstellare. Finalmente, niente colleghi.");
+      flashCompact(`${areaName()} · ${areaSurveySummary()}`);
     }
   }
   function press(control) {
+    if (control === "a" && signDialogOpen && elapsed < signInputLockUntil) return;
     if (control === "start") {
+      if (signDialogOpen || pendingAction === "read-sign" || elapsed < signInputLockUntil) return;
       if (state !== "playing") {
         state = "playing"; overlay.hidden = true; discover(); updateHud(); persist();
         if (!save.introSeen) { introIndex = 0; showIntro(); }
@@ -1500,11 +1684,13 @@
       return;
     }
     if (state !== "playing") return;
+    if (control === "b") { goBack(); return; }
+    if (signDialogOpen && control !== "a") return;
     if (introIndex >= 0 && control !== "a") return;
-    if (battleView) { if (control === "capture") battleAction("capture"); return; }
+    if (battleView) { if (control === "a") activateBattleFocus(); return; }
     if (control === "a") act();
-    else if (control === "capture" && !dialogOpen) captureCreature();
     else if (control === "pc") {
+      if (pendingAction === "read-sign" || elapsed < signInputLockUntil) return;
       if (dialogOpen) closeDialog();
       else openPc();
     }
@@ -1526,6 +1712,20 @@
       held.delete(control);
       if (control === "a") blockFire = false;
     }
+  }
+  function goBack() {
+    if (introIndex >= 0) { finishIntro(); return; }
+    if (battleView) {
+      if (captureConfirmPending) battleAction("capture:cancel");
+      return;
+    }
+    if (!dialogOpen) return;
+    if (selectedModule) { closeModule(); return; }
+    if (dialog.className.includes("map-mode")) { mapGoBack(); return; }
+    if (dialog.className.includes("pc-mode") && pcSection !== "board") {
+      pcSection = "board"; renderPc(); return;
+    }
+    closeDialog();
   }
   function resetJoystick() {
     const pointer = stickPointer;
@@ -1567,11 +1767,18 @@
     };
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, end);
   });
-  const keyMap = { ArrowUp:"up", w:"up", ArrowDown:"down", s:"down", ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right", z:"a", c:"capture", p:"pc", l:"atlas", Enter:"start", Shift:"select" };
+  const keyMap = { ArrowUp:"up", w:"up", ArrowDown:"down", s:"down", ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right",
+    z:"a", x:"b", Escape:"b", Backspace:"b", p:"pc", l:"atlas", Enter:"start", Shift:"select" };
   window.addEventListener("keydown", event => {
     startMusic();
     if (event.target && event.target.tagName === "INPUT") return;
-    const control = keyMap[event.key]; if (!control) return;
+    if (dialogOpen && dialog.className.includes("map-mode") && ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"].includes(event.key)) {
+      event.preventDefault(); moveMapFocus(event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1); return;
+    }
+    if (dialogOpen && battleView && ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"].includes(event.key)) {
+      event.preventDefault(); moveBattleFocus(event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1); return;
+    }
+    const control = keyMap[event.key] || keyMap[event.key.toLowerCase()]; if (!control) return;
     event.preventDefault(); if (!activeKeys.has(event.key)) { activeKeys.add(event.key); acquire(control, keys); }
   });
   window.addEventListener("keyup", event => {
@@ -1729,6 +1936,105 @@
     }
     ctx.restore(); label(creature.id === NYXIE_ID ? "NYXIE" : save.seen.includes(creature.id) ? creature.name.toUpperCase() : "???", creature.x, creature.y - 43, creature.color);
   }
+  function drawTruss(x, y, width, height) {
+    ctx.strokeStyle = "#202c32"; ctx.lineWidth = 9; ctx.beginPath();
+    ctx.moveTo(x, y); ctx.lineTo(x, y - height); ctx.lineTo(x + width, y - height); ctx.lineTo(x + width, y);
+    ctx.moveTo(x, y - height * .35); ctx.lineTo(x + width, y - height * .72);
+    ctx.moveTo(x + width, y - height * .35); ctx.lineTo(x, y - height * .72);
+    ctx.stroke();
+    ctx.strokeStyle = "#65716b"; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(x, y - height * .5); ctx.lineTo(x + width, y - height * .5);
+    ctx.moveTo(x + width * .5, y - height); ctx.lineTo(x + width * .5, y);
+    ctx.stroke();
+  }
+  function drawPlanetSurface(planet, cameraX, cameraY) {
+    const palette = planet.environment === "oceanico"
+      ? ["#214c4d", "#3d7370", "#284f53"]
+      : planet.environment === "gassoso"
+        ? ["#38424b", "#666b69", "#49545a"]
+        : ["#3b4142", "#666660", "#50504c"];
+    ctx.fillStyle = palette[0]; ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.save(); ctx.translate(cameraX * .76, cameraY * .76); ctx.globalAlpha = .24;
+    for (let i = 0; i < 10; i++) {
+      const x = (i * 257 + 180) % SIZE, y = (i * 401 + 190) % SIZE;
+      ctx.fillStyle = i % 2 ? palette[1] : palette[2];
+      ctx.beginPath(); ctx.ellipse(x, y, 250 + i % 4 * 45, 70 + i % 3 * 24, -.12 + i * .04, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = .27;
+    for (let i = 0; i < 56; i++) {
+      const x = (i * 313 + 89) % SIZE, y = (i * 547 + 141) % SIZE;
+      circle(x, y, 18 + i % 30, i % 2 ? "#18282b" : palette[2]);
+    }
+    if (planet.id === "ferrox") {
+      ctx.strokeStyle = "#1c282b"; ctx.lineWidth = 20;
+      for (let i = 0; i < 8; i++) {
+        const x = i * 285 - 40, y = i * 193 + 110;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 95, y + 84); ctx.lineTo(x + 56, y + 174);
+        ctx.lineTo(x + 160, y + 245); ctx.stroke();
+      }
+      for (const [x, y, width, height] of [[250,540,170,135],[920,310,210,165],[1390,1120,195,150],[430,1630,230,180]]) drawTruss(x, y, width, height);
+      ctx.strokeStyle = "#788078"; ctx.lineWidth = 15; ctx.beginPath();
+      ctx.moveTo(0, 760); ctx.lineTo(460, 750); ctx.lineTo(620, 860); ctx.lineTo(1060, 860);
+      ctx.moveTo(1050, 1210); ctx.lineTo(1380, 1200); ctx.lineTo(1520, 1320); ctx.lineTo(2000, 1320);
+      ctx.stroke();
+      ctx.strokeStyle = "#1b282b"; ctx.lineWidth = 7; ctx.stroke();
+      for (const x of [180, 520, 1080, 1600]) { ctx.fillStyle = "#343d3d"; ctx.fillRect(x, 742, 13, 30); }
+    } else if (planet.id === "lunarga") {
+      ctx.strokeStyle = "#191f29"; ctx.lineWidth = 16;
+      for (const [x, y, rx, ry] of [[320,420,210,105],[1020,760,300,155],[1570,1420,260,125],[390,1670,180,90]]) {
+        ctx.beginPath(); ctx.ellipse(x, y, rx, ry, -.1, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.strokeStyle = "#747986"; ctx.lineWidth = 3;
+      for (const [x, y, rx, ry] of [[320,420,175,79],[1020,760,255,124],[1570,1420,220,96],[390,1670,145,67]]) {
+        ctx.beginPath(); ctx.ellipse(x, y, rx, ry, -.1, .1, Math.PI * 1.8); ctx.stroke();
+      }
+      ctx.strokeStyle = "#1b252c"; ctx.lineWidth = 10;
+      for (const [x, y, radius] of [[730,320,76],[1470,690,88],[620,1230,61]]) {
+        ctx.beginPath(); ctx.arc(x, y, radius, Math.PI, 0); ctx.lineTo(x + radius, y + 55); ctx.lineTo(x + 18, y + 45); ctx.lineTo(x - 24, y + 66); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + radius + 16, y + 30); ctx.lineTo(x + radius + 16, y - 100); ctx.lineTo(x + radius + 44, y - 125); ctx.stroke();
+      }
+    } else if (planet.environment === "oceanico") {
+      ctx.fillStyle = "#244f52";
+      for (const [x, y, rx, ry] of [[340,380,360,170],[1040,850,440,210],[1640,1420,420,190],[510,1640,320,145]]) {
+        ctx.beginPath(); ctx.ellipse(x, y, rx, ry, -.12, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#75908a"; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(x, y, rx * .72, ry * .72, -.12, .2, Math.PI * 1.6); ctx.stroke();
+      }
+      ctx.strokeStyle = "#243337"; ctx.lineWidth = 16; ctx.beginPath();
+      ctx.moveTo(120, 1150); ctx.lineTo(520, 1110); ctx.lineTo(680, 1180); ctx.lineTo(1130, 1160);
+      ctx.moveTo(1120, 1550); ctx.lineTo(1440, 1530); ctx.lineTo(1570, 1610); ctx.lineTo(1880, 1590); ctx.stroke();
+      ctx.fillStyle = "#26383a"; ctx.fillRect(760, 420, 210, 50); ctx.fillRect(900, 395, 35, 115);
+      ctx.strokeStyle = "#81908b"; ctx.lineWidth = 4; ctx.strokeRect(760, 420, 210, 50);
+    } else {
+      ctx.strokeStyle = "#1d292d"; ctx.lineWidth = 18;
+      for (let i = 0; i < 9; i++) {
+        const y = i * 245 + 70;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(500, y + 38); ctx.lineTo(780, y - 24);
+        ctx.lineTo(1280, y + 53); ctx.lineTo(SIZE, y + 4); ctx.stroke();
+      }
+      ctx.strokeStyle = "#77746b"; ctx.lineWidth = 3;
+      for (let i = 0; i < 7; i++) {
+        const x = 170 + i * 270, y = 280 + (i % 3) * 500;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 75, y - 70); ctx.lineTo(x + 175, y - 42); ctx.lineTo(x + 245, y - 110); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function drawStickyMarsh(cameraX, cameraY) {
+    ctx.save(); ctx.translate(cameraX * .52, cameraY * .52); ctx.globalAlpha = .48;
+    for (const [x, y, rx, ry] of [[1160,1240,210,115],[1480,1360,260,145],[1770,1580,225,120],[1240,1770,245,130]]) {
+      ctx.fillStyle = "#375f55"; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, -.15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#77947a"; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(x, y, rx * .73, ry * .68, -.15, .12, Math.PI * 1.78); ctx.stroke();
+      ctx.strokeStyle = "#273f3e"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, rx * .48, ry * .4, -.15, .3, Math.PI * 1.68); ctx.stroke();
+    }
+    ctx.strokeStyle = "#536f65"; ctx.lineWidth = 18; ctx.beginPath();
+    ctx.moveTo(1040, 1110); ctx.bezierCurveTo(1210, 1220, 1110, 1330, 1320, 1420);
+    ctx.moveTo(1320, 1420); ctx.bezierCurveTo(1510, 1510, 1600, 1440, 1760, 1580);
+    ctx.stroke();
+    ctx.fillStyle = "#293d3d"; ctx.fillRect(1510, 1710, 160, 45); ctx.fillRect(1540, 1684, 90, 38);
+    ctx.fillStyle = "#71827a"; ctx.fillRect(1530, 1705, 23, 14); ctx.fillRect(1630, 1720, 19, 12);
+    ctx.restore();
+  }
   function drawWorld() {
     const cameraX = save.player.x - W / 2, cameraY = save.player.y - H * .48;
     ctx.fillStyle = save.world === "space" ? "#0a2634" : "#80b97f"; ctx.fillRect(0, 0, W, H);
@@ -1759,13 +2065,15 @@
         circle(anomaly.x, anomaly.y, 15, "#c8a9e3"); label("ECO", anomaly.x, anomaly.y - 28, "#e1c8f2");
       }
     } else {
-      if (save.world === "body" || journey.planet !== "verdalia") {
-        const index = save.world === "body" ? 1 : planets.findIndex(planet => planet.id === journey.planet);
+      if (save.world === "body") {
+        const index = 1;
         ctx.fillStyle = ["#29484a", "#3c4447", "#313e50", "#3c4946"][index % 4]; ctx.fillRect(0, 0, SIZE, SIZE);
         for (let i = 0; i < 80; i++) {
           const x = (i * 313 + 89 + index * 43) % SIZE, y = (i * 547 + 141 + index * 79) % SIZE;
           circle(x, y, 8 + i % 16, i % 2 ? "#87b0a333" : "#101f3066");
         }
+      } else if (journey.planet !== "verdalia") {
+        drawPlanetSurface(planetById.get(journey.planet), cameraX, cameraY);
       } else {
       ctx.fillStyle = "#94c98e"; ctx.fillRect(0, 0, SIZE, SIZE);
       for (const patch of [
@@ -1791,8 +2099,11 @@
         ctx.fillStyle = "#568f84"; ctx.beginPath(); ctx.ellipse(x, y, 55, 22, -.2, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#b5ddab"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x - 5, y, 11, 0, Math.PI); ctx.stroke();
       }
+      if (areaName() === "PALUDE APPICCICOSA") drawStickyMarsh(cameraX, cameraY);
       }
-      ship(950, 1280); label("NAVE · A PER DECOLLARE", 950, 1345, "#fff4b6");
+      ship(950, 1280);
+      const byShip = Math.hypot(save.player.x - 950, save.player.y - 1280) <= 100;
+      label(byShip ? "NAVE" : "NAVE · A PER DECOLLARE", 950, 1345, "#fff4b6");
       for (const relic of save.world === "planet" && journey.planet === "verdalia" ? relics : []) if (!save.relics.includes(relic.id)) {
         ctx.save(); ctx.translate(relic.x, relic.y); ctx.rotate(elapsed * .8);
         shape([[0,-19],[16,0],[0,19],[-16,0]], "#ffe89c", "#a87154", 3); ctx.restore();

@@ -6,6 +6,7 @@ const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
 const dialogueSource = fs.readFileSync(path.join(__dirname, "..", "dialogue.js"), "utf8");
+const indexSource = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const key = "cosmo-pixel-rpg-v1";
 
 function fixture(world, x, y, extra = {}) {
@@ -39,10 +40,13 @@ function game(initial, shared = {}, options = {}) {
   const nodes = new Map(), events = new Map();
   class Element {
     constructor(id = "") {
-      this.id = id; this.hidden = false; this.textContent = ""; this.dataset = {};
+      this.id = id; this.hidden = false; this.textContent = ""; this.dataset = {}; this.className = "";
       this.style = { setProperty() {} }; this.listeners = new Map(); this.firstChild = { textContent: "" };
       this.classes = new Set();
-      this.classList = { add: (...names) => names.forEach(name => this.classes.add(name)), remove: (...names) => names.forEach(name => this.classes.delete(name)) };
+      this.classList = {
+        add: (...names) => { names.forEach(name => this.classes.add(name)); this.className = [...this.classes].join(" "); },
+        remove: (...names) => { names.forEach(name => this.classes.delete(name)); this.className = [...this.classes].join(" "); }
+      };
     }
     addEventListener(type, fn) { this.listeners.set(type, fn); }
     setAttribute(name, value) { this[name] = value; }
@@ -112,14 +116,24 @@ function battleAction(g, action) {
   assert.ok(button, `missing battle action: ${action}`);
   button.listeners.get("click")();
 }
+function chooseCapsule(g) {
+  battleAction(g, "capture");
+  g.press("z");
+}
 
-test("A legge i cartelli e richiude il dialogo senza sparare", () => {
+test("A legge i cartelli e non apre il PC durante o subito dopo la lettura", () => {
   const g = game(fixture("space", 800, 1000));
   g.start(); g.press("z");
   assert.equal(g.node("dialog").hidden, false);
   assert.equal(g.node("dialog-title").textContent, "Benvenuti nel settore");
-  g.press("z"); g.frame(15);
+  g.press("p"); g.press("Enter");
+  assert.equal(g.node("dialog-title").textContent, "Benvenuti nel settore");
+  g.frame(8); g.press("z");
   assert.equal(g.node("dialog").hidden, true);
+  g.press("p");
+  assert.equal(g.node("dialog").hidden, true);
+  g.frame(8); g.press("p");
+  assert.equal(g.node("dialog-title").textContent, "PC di bordo");
   assert.equal(g.saved().materials.metal, 0);
 });
 
@@ -371,7 +385,7 @@ test("START sospende la battaglia e riprende senza perdere HP o alterare la squa
   assert.deepEqual(g.saved().team, team);
   g.press("Enter"); clickPcAction(g, "hub:resume");
   assert.equal(g.node("dialog-text").textContent, battleText);
-  battleAction(g, "weak"); battleAction(g, "capture");
+  battleAction(g, "weak"); chooseCapsule(g);
   assert.ok(g.saved().creatures.includes("nakrion"));
 });
 
@@ -498,23 +512,70 @@ test("la mappa a livelli seleziona entità e salva un waypoint con indicatore", 
   g.start(); g.press("Enter"); clickPcAction(g, "hub:map");
   assert.match(contentText(g.node("map-view")), /SCEGLI UN UNIVERSO/);
   assert.equal(descendants(g.node("map-view")).filter(item => item.dataset.pcAction?.startsWith("map:universe:")).length, 2);
-  clickPcAction(g, "map:universe:Origine");
+  assert.equal(descendants(g.node("map-view")).find(item => item.dataset.pcAction === "map:universe:Specchio").disabled, false);
+  g.press("z"); g.press("z");
+  g.press("x");
+  assert.ok(findAction(g, "map:system:origine"));
   clickPcAction(g, "map:system:origine");
   assert.equal(descendants(g.node("map-view")).filter(item => item.dataset.pcAction?.startsWith("map:sector:")).length, 2);
-  clickPcAction(g, "map:sector:origine:1");
-  clickPcAction(g, "map:select:planet:verdalia");
   assert.ok(findAction(g, "map:waypoint"));
   clickPcAction(g, "map:waypoint");
-  assert.equal(g.saved().exploration.waypoint.label, "Verdalia");
+  assert.equal(g.saved().exploration.waypoint.label, "Rotta di Verdalia");
   assert.equal(g.saved().exploration.waypoint.sector, "origine:1");
   assert.equal(g.node("waypoint").hidden, false);
-  assert.match(g.node("waypoint-label").textContent, /Verdalia ·/);
+  assert.match(g.node("waypoint-label").textContent, /Rotta di Verdalia ·/);
   assert.match(g.node("waypoint-arrow").style.transform, /rotate/);
   g.node("minimap").click();
   assert.ok(g.node("minimap").classes.has("is-compact"));
   const restored = game(null, g.shared);
   restored.start();
-  assert.equal(restored.saved().exploration.waypoint.label, "Verdalia");
+  assert.equal(restored.saved().exploration.waypoint.label, "Rotta di Verdalia");
+  restored.press("Enter"); clickPcAction(restored, "hub:map");
+  assert.ok(findAction(restored, "map:universe:Origine").className.includes("is-route-active"));
+});
+
+test("B annulla la selezione in battaglia e chiude il PC", () => {
+  assert.match(indexSource, /data-control="b"/);
+  assert.doesNotMatch(indexSource, /data-control="capture"/);
+  const battle = game(fixture("planet", 1190, 1660, { capsules: 1 }));
+  battle.start(); battle.press("z");
+  battleAction(battle, "capture");
+  battle.press("x");
+  assert.equal(battle.saved().capsules, 1);
+  assert.doesNotMatch(battle.node("dialog-text").textContent, /Capsula selezionata/);
+
+  const pc = game(fixture("space", 800, 1000));
+  pc.start(); pc.press("p");
+  assert.equal(pc.node("dialog").hidden, false);
+  pc.press("x");
+  assert.equal(pc.node("dialog").hidden, true);
+});
+
+test("la mappa mostra i nodi inesplorati ma blocca waypoint e viaggio fino alla scoperta", () => {
+  const unknown = game(fixture("space", 800, 1000));
+  unknown.start(); unknown.press("Enter"); clickPcAction(unknown, "hub:map");
+  const specchio = findAction(unknown, "map:universe:Specchio");
+  assert.equal(specchio.disabled, false);
+  assert.ok(specchio.className.includes("status-inesplorato"));
+  clickPcAction(unknown, "map:universe:Origine");
+  clickPcAction(unknown, "map:system:origine");
+  clickPcAction(unknown, "map:sector:origine:2");
+  const unknownPlanet = findAction(unknown, "map:select:planet:cineria");
+  assert.equal(unknownPlanet.disabled, false);
+  clickPcAction(unknown, "map:select:planet:cineria");
+  assert.equal(findAction(unknown, "map:waypoint").disabled, true);
+  assert.equal(findAction(unknown, "map:travel").disabled, true);
+
+  const discovered = game(planetFixture("verdalia", "origine"));
+  discovered.start(); discovered.press("Enter"); clickPcAction(discovered, "hub:map");
+  clickPcAction(discovered, "map:universe:Origine");
+  clickPcAction(discovered, "map:system:origine");
+  clickPcAction(discovered, "map:sector:origine:1");
+  clickPcAction(discovered, "map:select:planet:verdalia");
+  assert.equal(findAction(discovered, "map:travel").disabled, false);
+  clickPcAction(discovered, "map:travel");
+  assert.equal(discovered.saved().world, "planet");
+  assert.equal(discovered.saved().exploration.planet, "verdalia");
 });
 
 test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", () => {
@@ -527,7 +588,7 @@ test("il PC fabbrica capsule e la cattura assegna Velox alla squadra attiva", ()
   assert.equal(g.saved().capsules, 1);
   g.press("p"); g.press("z");
   battleAction(g, "attack"); battleAction(g, "weak");
-  g.press("c");
+  chooseCapsule(g);
   assert.equal(g.saved().capsules, 0);
   assert.deepEqual(g.saved().creatures, ["veli"]);
   assert.deepEqual(g.saved().team, ["nyxie_0", "veli"]);
@@ -626,7 +687,9 @@ test("il combattimento a turni richiede una creatura indebolita prima di consuma
   const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
   g.start(); g.press("z");
   battleAction(g, "capture");
+  assert.match(g.node("dialog-text").textContent, /Capsula selezionata/);
   assert.equal(g.saved().capsules, 1);
+  g.press("z");
   assert.match(g.node("dialog-text").textContent, /non è nella zona/i);
   battleAction(g, "weak");
   assert.match(g.node("dialog-text").textContent, /non è esposta/i);
@@ -635,7 +698,7 @@ test("il combattimento a turni richiede una creatura indebolita prima di consuma
   assert.match(g.node("dialog-text").textContent, /Ombra Differita/);
   battleAction(g, "weak");
   assert.match(g.node("dialog-text").textContent, /Nàkrion: 20\/80 HP/);
-  battleAction(g, "capture");
+  chooseCapsule(g);
   assert.equal(g.saved().capsules, 0);
   assert.deepEqual(g.saved().creatures, ["nakrion"]);
   assert.deepEqual(g.saved().team, ["nyxie_0", "nakrion"]);
@@ -663,7 +726,7 @@ test("Auréxis rinasce una sola volta e poi può essere catturata sotto soglia",
   assert.match(g.node("dialog-text").textContent, /rinasce una volta/i);
   assert.match(g.node("dialog-text").textContent, /Auréxis: 48\/120 HP/);
   battleAction(g, "switch:nyxie_0"); battleAction(g, "switch:ronzio");
-  battleAction(g, "weak"); battleAction(g, "capture");
+  battleAction(g, "weak"); chooseCapsule(g);
   assert.deepEqual(g.saved().creatures, ["ronzio", "aurexis"]);
 });
 
@@ -680,7 +743,7 @@ test("la settima cattura finisce nell'hangar senza alterare la squadra piena", (
   const team = ["lume", "ronzio", "scoria", "cuspide", "veli", "marea"];
   const g = game(fixture("planet", 1190, 1660, { capsules: 1, creatures: team, team }));
   g.start(); g.press("z");
-  battleAction(g, "attack"); battleAction(g, "weak"); battleAction(g, "capture");
+  battleAction(g, "attack"); battleAction(g, "weak"); chooseCapsule(g);
   assert.equal(g.saved().team.length, 6);
   assert.ok(g.saved().creatures.includes("nakrion"));
   assert.ok(!g.saved().team.includes("nakrion"));
@@ -707,7 +770,7 @@ test("la minimappa rivela i riferimenti solo nei settori visitati e rimuove le c
   const tiles = g.node("minimap").children;
   assert.ok(tiles[14].children.some(marker => marker.className === "map-marker creature"));
   assert.equal((tiles[0].children || []).length, 0);
-  g.press("z"); battleAction(g, "attack"); battleAction(g, "weak"); battleAction(g, "capture");
+  g.press("z"); battleAction(g, "attack"); battleAction(g, "weak"); chooseCapsule(g);
   assert.ok(!g.node("minimap").children[14].children.some(marker => marker.className === "map-marker creature"));
 });
 
@@ -776,12 +839,14 @@ test("echi, sonde, nodi e mappa si sincronizzano con diario e salvataggio", () =
   clickPcAction(echo, "map:sector:origine:1");
   assert.match(contentText(echo.node("map-view")), /Satellite 1/);
   assert.match(contentText(echo.node("map-view")), /Asteroide 1/);
-  clickPcAction(echo, "map:system-up");
-  clickPcAction(echo, "map:universe-up");
+  clickPcAction(echo, "map:back");
+  clickPcAction(echo, "map:back");
   clickPcAction(echo, "map:system:soglia");
   clickPcAction(echo, "map:sector:soglia:1");
   assert.match(contentText(echo.node("map-view")), /Satellite 3/);
-  clickPcAction(echo, "hub:menu"); clickPcAction(echo, "hub:journal");
+  clickPcAction(echo, "map:back"); clickPcAction(echo, "map:back");
+  clickPcAction(echo, "map:back"); clickPcAction(echo, "map:back");
+  clickPcAction(echo, "hub:journal");
   assert.match(echo.node("dialog-text").textContent, /Echi 1\/4/);
 
   const scan = game(fixture("planet", 700, 900));
@@ -889,11 +954,11 @@ test("ogni settore nella mappa contiene due o tre pianeti e un satellite", () =>
         assert.equal(bodies.filter(item => contentText(item).includes("Satellite")).length, 1);
         assert.ok(bodies.filter(item => contentText(item).includes("Asteroide")).length <= 1);
         sectorCount++;
-        clickPcAction(g, "map:system-up");
+        clickPcAction(g, "map:back");
       }
-      clickPcAction(g, "map:universe-up");
+      clickPcAction(g, "map:back");
     }
-    clickPcAction(g, "map:root");
+    clickPcAction(g, "map:back");
   }
   assert.equal(sectorCount, 8);
 });
