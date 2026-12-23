@@ -70,7 +70,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .battle-mode .pc-action{min-height:36px;padding:5px 6px;border-color:#668d7c;background:#19343b;color:#e3f7e9;font-size:10px;clip-path:polygon(0 0,96% 0,100% 18%,100% 100%,4% 100%,0 82%)}
 .battle-mode .pc-action:disabled{opacity:.42}
 .notice.battle-toast{z-index:7}
-.notice.notice-compact{max-width:min(90vw,420px);white-space:nowrap;-webkit-line-clamp:1}
+.notice.notice-compact{display:block;max-width:min(90vw,420px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dialog-close{margin-bottom:14px}
 .pc-actions.atlas-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .pc-actions.atlas-grid .pc-action{grid-column:1/-1}

@@ -334,7 +334,7 @@ test("Nyxie è lo slot iniziale fisso, migra nei vecchi salvataggi e risponde al
     clientX: 57, clientY: 57, isPrimary: true, preventDefault() {}
   });
   assert.equal(g.node("notice").hidden, false);
-  assert.match(g.node("notice").textContent, /Nyxie/i);
+  assert.ok(g.node("notice").textContent.length > 0);
   assert.ok(g.node("notice").classes.has("notice-compact"));
   g.press("p"); clickPcAction(g, "section:team");
   assert.equal(findAction(g, "team:nyxie_0").disabled, true);
@@ -353,7 +353,7 @@ test("la prossimità, C e un colpo non ingaggiano creature; A le ingaggia", () =
   assert.equal(g.node("battle-scene").dataset.player, "nyxie_0");
   assert.deepEqual(g.node("pc-actions").children.filter(item => item.dataset.battleAction).map(item => item.dataset.battleAction),
     ["attack", "weak", "capture", "flee"]);
-  assert.equal(g.node("notice").textContent, "La telemetria anticipa un'ombra. Il corpo, come sempre, non si è presentato.");
+  assert.equal(g.node("notice").textContent, "Ottimo, l'ombra arriva prima del culo. Qui il lag ha messo su famiglia.");
   const shot = game(fixture("planet", 1190, 1530, { heading: { x: 0, y: 1 } }));
   shot.start(); shot.press("z"); shot.frame(20);
   assert.equal(shot.node("dialog").hidden, true);
@@ -382,9 +382,29 @@ test("il livello decide il primo turno e l'apertura mostra prima l'intro poi l'a
   assert.equal(g.node("player-level").textContent, "LV 02");
   assert.equal(g.node("battle-scene").dataset.turn, "player");
   assert.match(g.node("dialog-text").textContent, /Varkhêl agisce per primo/);
-  assert.equal(g.node("notice").textContent, "Massa in avvicinamento. Pare una cattedrale che ha litigato con la gravità.");
+  assert.equal(g.node("notice").textContent, "Una chiesa con l'alito pesante. Tieni, una mentina.");
+  assert.ok(g.node("notice").classes.has("notice-compact"));
   g.frame(72);
   assert.equal(g.node("notice").textContent, "Appare Varkhêl selvatico.");
+});
+
+test("il dizionario di Nyxie copre i tag, gli alias e le varianti su una sola riga", () => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(dialogueSource, sandbox);
+  const dialogue = sandbox.window.CosmoCreatureDialogue;
+  assert.deepEqual([...Object.keys(dialogue.contextualReactions)].sort(), ["accogliente", "dark", "pauroso", "strano"]);
+  for (const lines of Object.values(dialogue.contextualReactions)) {
+    assert.ok(Array.isArray(lines));
+    assert.equal(lines.length, 3);
+    assert.ok(lines.every(line => typeof line === "string" && !/[\r\n]/.test(line)));
+  }
+  assert.equal(dialogue.introLinesByCreatureId.veli, dialogue.introLinesByCreatureId.velox);
+  assert.notEqual(dialogue.introLinesByCreatureId.velum, dialogue.introLinesByCreatureId.velox);
+  assert.equal(dialogue.introLinesByRole.Difensore, "Altra lamiera convinta di essere immortale. Vediamo quanto regge il lamierino.");
+  assert.equal(dialogue.introLinesByRole.Controllo, dialogue.introLinesByRole.Disturbo);
+  assert.equal(dialogue.introLinesByRole.Sabotatore, "Questo ha già puntato il registro di sistema. Sparagli prima che faccia danni.");
+  assert.equal(dialogue.defaultIntroLine, "Che razza di bestia è questa??");
+  assert.ok(Object.values(dialogue.introLinesByCreatureId).every(line => !/[\r\n]/.test(line)));
 });
 
 test("i depositi forniscono tutte e quattro le categorie tecnologiche", () => {

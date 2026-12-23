@@ -553,7 +553,7 @@
   function interactWithNyxie(context = nyxieReactionContext()) {
     const reactions = dialogue.contextualReactions || {};
     const lines = reactions[context] || reactions.strano || reactions.default;
-    const line = Array.isArray(lines) ? lines[0] : lines;
+    const line = Array.isArray(lines) ? lines[Math.floor(Math.random() * lines.length)] : lines;
     flashCompact(typeof line === "string" ? line : "Nyxie inclina l'antenna. La telemetria, per una volta, non mente.");
   }
   function followNyxie(dt) {
