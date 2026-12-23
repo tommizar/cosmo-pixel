@@ -11,25 +11,29 @@
   const minimap = document.getElementById("minimap");
   const SIZE = 2000, CELLS = 4, CELL = SIZE / CELLS, SAVE_KEY = "cosmo-pixel-rpg-v1";
   const spaceSigns = [
-    { x: 760, y: 920, title: "Benvenuti nel settore", text: "A est c'è Verdalia, il tuo primo pianeta. Il navigatore dice che è ospitale. Il navigatore mente spesso." },
-    { x: 1530, y: 460, title: "Cintura delle Brutte Idee", text: "Gli asteroidi contengono rottami utili. Sparagli pure: tanto qui il parcheggio fa già cagare." },
-    { x: 470, y: 1510, title: "Confine della Nebulosa", text: "La galassia è grande, misteriosa e piena di polvere. Come il divano di uno scapolo, ma con più stelle." }
+    { x: 760, y: 920, title: "Benvenuti nel settore", text: "Rotta di Verdalia: biosfera di classe M, atmosfera respirabile e una risonanza quantistica ancora priva di spiegazione.\n\nIl navigatore la definisce ospitale. È una scatola di latta con deliri di grandezza: non mi fido un cazzo." },
+    { x: 1530, y: 460, title: "Cintura delle Brutte Idee", text: "Campo di detriti in decadimento orbitale: le collisioni hanno compresso minerali e leghe in risorse recuperabili.\n\nL'entropia ci offre ferraglia. Per una volta, questa stronza è utile." },
+    { x: 470, y: 1510, title: "Confine della Nebulosa", text: "Nebulosa a emissione diffusa: polveri ionizzate deformano la telemetria e cancellano ogni riferimento ontologico.\n\nL'universo è infinito e incomprensibile. Come il mio conto spese, ma con più stelle e meno bestemmie." }
   ];
   const distantPlanets = [
-    { x: 1600, y: 460, radius: 65, color: "#e5aa83", name: "RUGGINE" },
-    { x: 430, y: 1530, radius: 60, color: "#a7a5e0", name: "LUNARGA" }
+    { x: 1600, y: 460, radius: 65, color: "#e5aa83", name: "RUGGINE", text: "Mondo ferrico in lenta ossidazione: la crosta registra tempeste di polvere metallica e una pressione atmosferica letale.\n\nNon è ancora visitabile. Peccato: mi sarebbe piaciuto insultare da vicino quel pianeta di merda." },
+    { x: 430, y: 1530, radius: 60, color: "#a7a5e0", name: "LUNARGA", text: "Satellite di silicati ad alta riflettanza, privo di biosfera rilevabile; la sua superficie amplifica il rumore quantistico.\n\nNessuna vita, nessun rumore. Sembra il posto perfetto per una vacanza e per non rispondere a nessuno." }
   ];
   const planetSigns = [
-    { x: 860, y: 1130, title: "Verdalia · zona di atterraggio", text: "Benvenuto su Verdalia! Spara a rocce e cristalli per raccogliere materiali. Non assaggiare niente che cerchi di assaggiare te." },
-    { x: 420, y: 480, title: "Discarica Puzzolente", text: "Piuttosto di attraversare questa fogna, mi siedo su un palo e giro l'universo col cartello in culo." },
-    { x: 1510, y: 500, title: "Foresta Frizzante", text: "Le piante respirano, brillano e ogni tanto scoreggiano. Insomma, sono gli ospiti perfetti per una cena elegante." },
-    { x: 1470, y: 1530, title: "Palude Appiccicosa", text: "Il terreno fa «squish». Se anche i tuoi stivali fanno «aiuto», forse era meglio restare sulla navicella." }
+    { x: 860, y: 1130, title: "Verdalia · zona di atterraggio", text: "Biosfera temperata con flora fotoluminescente e depositi di silicati: le emissioni locali non risultano letali alla telemetria.\n\n«Non letali» non significa commestibili. Se quel muschio mi lecca, gli sparo in faccia." },
+    { x: 420, y: 480, title: "Discarica Puzzolente", text: "Distretto di decomposizione entropica: la materia organica completa il ciclo ontologico in aerosol metanogeni e residui minerali.\n\nLa vita si trasforma, la puzza resta. Che fogna di merda." },
+    { x: 1510, y: 500, title: "Foresta Frizzante", text: "Flora fotosintetica a luminescenza intermittente; le sacche gassose indicano una complessa simbiosi microbica.\n\nLa foresta respira, brilla e scoreggia. Finalmente qualcuno che capisce l'arte dell'accoglienza." },
+    { x: 1470, y: 1530, title: "Palude Appiccicosa", text: "Fango colloidale ricco di polimeri organici: ogni passo genera una risonanza viscosa misurabile dagli stivali.\n\nIl pianeta sta cercando di inghiottirmi. Almeno lui ha avuto il buon gusto di non chiedere il consenso al mio portafoglio." }
   ];
   const relics = [
-    { id: "relic-troll", x: 1430, y: 1450, title: "Caccole di Troll", text: "Mmm... caccole di Troll. Una sostanza aliena appiccicosa e rarissima. Non chiedere da quale orifizio provenga." },
-    { id: "relic-disc", x: 530, y: 420, title: "Disco degli Antichi", text: "Un disco alieno inciso a mano. Potrebbe contenere i segreti dell'universo, oppure una pessima playlist." },
-    { id: "relic-seed", x: 1500, y: 430, title: "Seme Stellare", text: "Un seme che pulsa di luce. Se comincia a chiedere soldi per l'affitto, rimettilo a terra." }
+    { id: "relic-troll", x: 1430, y: 1450, title: "Caccole di Troll", text: "Biopolimero quantistico non classificato: la matrice proteica conserva tracce di una biosfera extradimensionale.\n\nMmm, muco cosmico. Che schifo: lo metto in stiva e faccio finta di non averlo annusato." },
+    { id: "relic-disc", x: 530, y: 420, title: "Disco degli Antichi", text: "Supporto di archiviazione pre-sintetico, inciso con simboli che precedono l'ontologia digitale.\n\nPotrebbe contenere la verità ultima. O una playlist di merda: in entrambi i casi, è archeologia." },
+    { id: "relic-seed", x: 1500, y: 430, title: "Seme Stellare", text: "Capsula germinale a emissione fotonica: il suo nucleo reagisce alla telemetria come se riconoscesse un osservatore.\n\nSe cresce, magari illumina la stiva. Se chiede l'affitto, lo lancio nel vuoto." }
   ];
+  const materials = {
+    scrap: { name: "+1 ROTTAME COSMICO", lore: "lega pre-bellica sinterizzata dalla pressione orbitale", reaction: "Il cosmo ricicla tutto: finalmente una sua idea che non fa schifo." },
+    crystal: { name: "+1 CRISTALLO RARO", lore: "prisma fotonico con risonanza quantistica stabile", reaction: "Il cosmo canta in frequenze impossibili. Io sento solo i crediti tintinnare, cazzo." }
+  };
   const rocks = [];
   for (const world of ["space", "planet"]) {
     for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
@@ -153,17 +157,17 @@
     if (!item) { blockFire = false; fire(); return; }
     blockFire = true;
     if (item.kind === "sign") openDialog("CARTELLO", item.title, item.text);
-    if (item.kind === "distant") openDialog("PIANETA SCOPERTO", item.name, "Questo pianeta è visibile dalla tua rotta, ma non è ancora visitabile. Per ora la tua destinazione è Verdalia!");
+    if (item.kind === "distant") openDialog("PIANETA SCOPERTO", item.name, item.text);
     if (item.kind === "relic") {
       save.relics.push(item.id); dirty = true; persist();
-      openDialog("RELIQUIA TROVATA", item.title, item.text + "\n\nAggiunta all'inventario: il suo uso sarà svelato in futuro.");
+      openDialog("RELIQUIA TROVATA", item.title, item.text + "\n\nIn stiva. La sua funzione resta un mistero, come il motivo per cui mi porto dietro questa roba.");
     }
     if (item.kind === "planet" || item.kind === "ship") {
       save.world = item.kind === "planet" ? "planet" : "space";
       save.player = item.kind === "planet" ? { x: 950, y: 1190 } : { x: 900, y: 1000 };
       save.heading = { x: 0, y: -1 }; bullets = []; resetJoystick();
       dirty = true; discover(); updateHud(); persist();
-      flash(item.kind === "planet" ? "Benvenuto su Verdalia! Cerca cartelli e reliquie." : "Di nuovo nell'universo. Buon viaggio!");
+      flash(item.kind === "planet" ? "VERDALIA · Biosfera attiva. Cerca reliquie e non leccare niente." : "UNIVERSO · Vuoto interstellare, silenzio ontologico. Finalmente, niente colleghi.");
     }
   }
   function press(control) {
@@ -185,7 +189,7 @@
       if (dialogOpen) closeDialog();
       else {
         const found = relics.filter(item => save.relics.includes(item.id)).map(item => item.title);
-        openDialog("STIVA", "Inventario", `Rottami cosmici: ${save.materials.scrap}\nCristalli rari: ${save.materials.crystal}\nReliquie: ${found.length ? found.join(", ") : "nessuna (per ora)"}\n\nUniverso esplorato: ${percent("space")}%\nVerdalia esplorata: ${percent("planet")}%\n\nI materiali e le reliquie avranno uno scopo in futuro.`);
+        openDialog("STIVA", "Inventario", `Rottami cosmici: ${save.materials.scrap} · leghe compresse dal decadimento orbitale\nCristalli rari: ${save.materials.crystal} · prismi a risonanza quantistica\nReliquie: ${found.length ? found.join(", ") : "nessuna (per ora)"}\n\nUniverso esplorato: ${percent("space")}%\nVerdalia esplorata: ${percent("planet")}%\n\nL'entropia accumula tesori. Io accumulo roba che non so dove mettere.`);
       }
     } else if (control === "b" && !dialogOpen && boost <= 0) boost = 2;
   }
@@ -298,7 +302,8 @@
           const resource = rock.rare ? "crystal" : "scrap";
           save.materials[resource]++; dirty = true; persist();
           burst(rock.x, rock.y, rock.rare ? "#9afaf0" : "#ffd19b");
-          flash(rock.rare ? "+1 cristallo raro" : "+1 rottame cosmico"); break;
+          const found = materials[resource];
+          flash(`${found.name} · ${found.lore}.\n«${found.reaction}»`); break;
         }
       }
     }

@@ -128,9 +128,23 @@ test("i cartelli di Verdalia e i pianeti non ancora visitabili sono interattivi"
   const planet = game(fixture("planet", 420, 480));
   planet.start(); planet.press("z");
   assert.equal(planet.node("dialog-title").textContent, "Discarica Puzzolente");
-  assert.match(planet.node("dialog-text").textContent, /cartello in culo/);
+  assert.match(planet.node("dialog-text").textContent, /decomposizione entropica/i);
+  assert.match(planet.node("dialog-text").textContent, /merda/i);
   const space = game(fixture("space", 1600, 460));
   space.start(); space.press("z");
   assert.equal(space.node("dialog-title").textContent, "RUGGINE");
-  assert.match(space.node("dialog-text").textContent, /non è ancora visitabile/);
+  assert.match(space.node("dialog-text").textContent, /ossidazione/i);
+  assert.match(space.node("dialog-text").textContent, /non è ancora visitabile/i);
+});
+
+test("la raccolta di materiali unisce lore scientifica e reazione del protagonista", () => {
+  const scrap = game(fixture("space", 800, 700, { heading: { x: 0, y: 1 } }));
+  scrap.start(); scrap.press("z"); scrap.frame(20);
+  assert.match(scrap.node("notice").textContent, /lega pre-bellica sinterizzata/i);
+  assert.match(scrap.node("notice").textContent, /non fa schifo/i);
+
+  const crystal = game(fixture("planet", 853, 1250, { heading: { x: 0, y: 1 } }));
+  crystal.start(); crystal.press("z"); crystal.frame(20);
+  assert.match(crystal.node("notice").textContent, /risonanza quantistica/i);
+  assert.match(crystal.node("notice").textContent, /cazzo/i);
 });

@@ -10,7 +10,7 @@ Un'avventura RPG spaziale a colori e a tutto schermo, giocabile nel browser anch
 - **B**: scatto rapido nella direzione di movimento.
 - **SELECT**: apri o chiudi l'inventario.
 
-Esplora i 16 settori dell'universo e i 16 settori di Verdalia: la percentuale indica quanti settori hai visitato. La mappa in alto mostra i settori scoperti e quello attuale. Atterra su Verdalia con A, esplorala e torna alla nave per ripartire. Ruggine e Lunarga sono visibili nello spazio ma non ancora visitabili. Raccogli reliquie e spara a rocce e cristalli per ottenere materiali; i loro utilizzi saranno introdotti in futuro. Cartelli e dialoghi contengono umorismo volgare.
+Esplora i 16 settori dell'universo e i 16 settori di Verdalia: la percentuale indica quanti settori hai visitato. La mappa in alto mostra i settori scoperti e quello attuale. Atterra su Verdalia con A, esplorala e torna alla nave per ripartire. Ruggine e Lunarga sono visibili nello spazio ma non ancora visitabili. Raccogli reliquie e spara a rocce e cristalli per ottenere materiali; i loro utilizzi saranno introdotti in futuro. I cartelli presentano lore pseudo-accademica e cosmica, subito demolita dalle reazioni volgari e ciniche del protagonista.
 
 I progressi vengono salvati localmente sul dispositivo; se il salvataggio non è disponibile il gioco mostra un avviso. Su computer puoi usare le frecce o WASD, Z per A, X per B, Invio per START e Maiusc per SELECT.
 
