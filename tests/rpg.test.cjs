@@ -16,7 +16,7 @@ function fixture(world, x, y, extra = {}) {
   };
 }
 
-function game(initial, shared = {}) {
+function game(initial, shared = {}, options = {}) {
   if (initial) shared[key] = JSON.stringify(initial);
   const nodes = new Map(), events = new Map();
   class Element {
@@ -38,6 +38,7 @@ function game(initial, shared = {}) {
     return nodes.get(id);
   }
   const gradient = { addColorStop() {} };
+  node("dialog").hidden = true;
   const ctx = new Proxy({}, { get: (target, property) => target[property] || (property === "createRadialGradient" ? () => gradient : () => {}), set: (target, property, value) => (target[property] = value, true) });
   node("game").getContext = () => ctx;
   const document = {
@@ -52,7 +53,8 @@ function game(initial, shared = {}) {
   let callback, time = 0;
   const window = {
     devicePixelRatio: 1,
-    addEventListener: (type, fn) => events.set(type, fn)
+    addEventListener: (type, fn) => events.set(type, fn),
+    AudioContext: options.AudioContext
   };
   const sandbox = { document, window, localStorage, innerWidth: 390, innerHeight: 844, Math, Number, JSON, Set, Map, Array, Error,
     requestAnimationFrame: fn => { callback = fn; } };
@@ -159,16 +161,132 @@ test("i cartelli di Verdalia e i pianeti non ancora visitabili sono interattivi"
   assert.match(space.node("dialog-text").textContent, /non è ancora visitabile/i);
 });
 
-test("la raccolta di materiali unisce lore scientifica e reazione del protagonista", () => {
+test("la raccolta di materiali mostra un feedback breve con la reazione del protagonista", () => {
   const scrap = game(fixture("space", 800, 700, { heading: { x: 0, y: 1 } }));
   scrap.start(); scrap.press("z"); scrap.frame(20);
-  assert.match(scrap.node("notice").textContent, /lega ferrosa sinterizzata/i);
+  assert.match(scrap.node("notice").textContent, /Frammenti di scafo/i);
   assert.match(scrap.node("notice").textContent, /non fa schifo/i);
 
   const crystal = game(fixture("planet", 853, 1250, { heading: { x: 0, y: 1 } }));
   crystal.start(); crystal.press("z"); crystal.frame(20);
-  assert.match(crystal.node("notice").textContent, /risonanza quantistica/i);
+  assert.match(crystal.node("notice").textContent, /Ottica a reticolo/i);
   assert.match(crystal.node("notice").textContent, /cazzo/i);
+});
+
+test("introduzione nuova partita: avanzamento, salto e salvataggio senza riapparire", () => {
+  const g = game();
+  g.start();
+  assert.match(g.node("dialog-title").textContent, /BACKUP ENTROPICO/);
+  assert.equal(g.saved().introSeen, false);
+  const interrupted = game(null, g.shared);
+  interrupted.start();
+  assert.match(interrupted.node("dialog-title").textContent, /BACKUP ENTROPICO/);
+  clickPcAction(g, "intro:next");
+  assert.match(g.node("dialog-title").textContent, /SCATOLA NERA/);
+  clickPcAction(g, "intro:next");
+  assert.match(g.node("dialog-text").textContent, /10 unità/);
+  clickPcAction(g, "intro:skip");
+  assert.equal(g.saved().introSeen, true);
+  assert.equal(g.node("dialog").hidden, true);
+  const restored = game(null, g.shared);
+  restored.start();
+  assert.equal(restored.node("dialog").hidden, true);
+  const legacy = game(fixture("space", 800, 1000));
+  legacy.start();
+  assert.equal(legacy.node("dialog").hidden, true);
+});
+
+test("START apre hub, diario, squadra e impostazioni con volume persistente", () => {
+  const g = game(fixture("space", 800, 1000, {
+    materials: { polymer: 3, metal: 0, crystal: 0, isotope: 0 },
+    blackBox: { repaired: ["telemetry"] }, capsules: 2
+  }));
+  g.start(); g.press("Enter");
+  for (const action of ["hub:pc", "atlas", "hub:journal", "hub:team", "hub:settings"]) assert.ok(findAction(g, action));
+  clickPcAction(g, "hub:journal");
+  assert.match(g.node("dialog-text").textContent, /Stasi & Sintesi: 3\/10/);
+  assert.match(g.node("dialog-text").textContent, /Telemetria Scafo: 10\/10/);
+  assert.match(g.node("dialog-text").textContent, /LOG 02/);
+  clickPcAction(g, "hub:menu"); clickPcAction(g, "hub:team");
+  assert.ok(findAction(g, "section:team"));
+  g.press("Enter"); clickPcAction(g, "hub:settings");
+  clickPcAction(g, "settings:sfx");
+  const slider = descendants(g.node("pc-actions")).find(item => item.type === "range");
+  slider.value = "25"; slider.listeners.get("input")();
+  assert.equal(g.saved().settings.sfx, false);
+  assert.equal(g.saved().settings.volume, .25);
+  const restored = game(null, g.shared); restored.start(); restored.press("Enter"); clickPcAction(restored, "hub:settings");
+  assert.match(findAction(restored, "settings:sfx").textContent, /DISATTIVO/);
+  assert.equal(descendants(restored.node("pc-actions")).find(item => item.type === "range").value, "25");
+});
+
+test("impostazioni SFX e volume controllano realmente gli effetti", () => {
+  const tones = [], levels = [];
+  class AudioContext {
+    constructor() { this.state = "running"; this.currentTime = 0; this.destination = {}; }
+    createOscillator() {
+      return { frequency: {}, connect() {}, start() { tones.push(true); }, stop() {} };
+    }
+    createGain() {
+      return { connect() {}, gain: { setValueAtTime(value) { levels.push(value); }, exponentialRampToValueAtTime() {} } };
+    }
+  }
+  const g = game(fixture("space", 800, 1000), {}, { AudioContext });
+  g.start(); g.press("Enter");
+  assert.equal(tones.length, 1);
+  assert.equal(levels[0], .04);
+  clickPcAction(g, "hub:settings"); clickPcAction(g, "settings:sfx");
+  clickPcAction(g, "hub:menu");
+  assert.equal(tones.length, 1);
+  clickPcAction(g, "hub:settings"); clickPcAction(g, "settings:sfx");
+  assert.equal(tones.length, 2);
+  const slider = descendants(g.node("pc-actions")).find(item => item.type === "range");
+  slider.value = "25"; slider.listeners.get("input")();
+  clickPcAction(g, "hub:menu");
+  assert.equal(levels.at(-1), .02);
+  clickPcAction(g, "hub:settings");
+  const muted = descendants(g.node("pc-actions")).find(item => item.type === "range");
+  muted.value = "0"; muted.listeners.get("input")();
+  clickPcAction(g, "hub:menu");
+  assert.equal(tones.length, 3);
+});
+
+test("A estrae direttamente una risorsa e la rimuove permanentemente", () => {
+  const g = game(fixture("space", 120, 156));
+  g.start(); g.press("z");
+  assert.equal(g.saved().materials.polymer, 1);
+  assert.ok(g.saved().destroyed.includes("space-0-0-0"));
+  assert.match(g.node("notice").textContent, /Idrogel di sintesi/);
+  g.press("z");
+  assert.equal(g.saved().materials.polymer, 1);
+});
+
+test("la prossimità, C e un colpo non ingaggiano creature; A le ingaggia", () => {
+  const g = game(fixture("planet", 1190, 1660, { capsules: 1 }));
+  g.start(); g.frame(50); g.press("c");
+  assert.equal(g.node("dialog").hidden, true);
+  assert.deepEqual(g.saved().seen, []);
+  g.press("z");
+  assert.equal(g.node("dialog-kicker").textContent, "INCONTRO · COMBATTIMENTO A TURNI");
+  const shot = game(fixture("planet", 1190, 1530, { heading: { x: 0, y: 1 } }));
+  shot.start(); shot.press("z"); shot.frame(20);
+  assert.equal(shot.node("dialog").hidden, true);
+  assert.deepEqual(shot.saved().seen, []);
+});
+
+test("START sospende la battaglia e riprende senza perdere HP o alterare la squadra", () => {
+  const team = ["ronzio"];
+  const g = game(fixture("planet", 1190, 1660, { creatures: team, team, capsules: 1 }));
+  g.start(); g.press("z"); battleAction(g, "attack");
+  const battleText = g.node("dialog-text").textContent;
+  g.press("Enter"); clickPcAction(g, "hub:team");
+  assert.equal(findAction(g, "team:ronzio").disabled, true);
+  clickPcAction(g, "team:ronzio");
+  assert.deepEqual(g.saved().team, team);
+  g.press("Enter"); clickPcAction(g, "hub:resume");
+  assert.equal(g.node("dialog-text").textContent, battleText);
+  battleAction(g, "weak"); battleAction(g, "capture");
+  assert.ok(g.saved().creatures.includes("nakrion"));
 });
 
 test("i depositi forniscono tutte e quattro le categorie tecnologiche", () => {

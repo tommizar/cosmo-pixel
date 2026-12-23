@@ -115,7 +115,8 @@
       world: "space", player: { x: 800, y: 1000 }, heading: { x: 0, y: -1 },
       visited: { space: [], planet: [] }, destroyed: [], relics: [],
       materials: { polymer: 0, metal: 0, crystal: 0, isotope: 0 },
-      capsules: 0, creatures: [], team: [], seen: [], blackBox: { repaired: [] }, upgrades: []
+      capsules: 0, creatures: [], team: [], seen: [], blackBox: { repaired: [] }, upgrades: [],
+      introSeen: false, settings: { sfx: true, volume: 0.5 }
     }
   };
   const rocks = [];
@@ -139,8 +140,9 @@
   const held = new Set(), pointers = new Map(), keys = new Map(), activeKeys = new Set(), buttonPointers = [];
   let save = defaultSave(), storageAvailable = true, dirty = false, saveClock = 0;
   let state = "title", dialogOpen = false, blockFire = false, W = 0, H = 0, scale = 1;
-  let stickPointer = null, stickX = 0, stickY = 0, boost = 0, shot = 0, last = 0, elapsed = 0, noticeUntil = 0;
+  let stickPointer = null, stickX = 0, stickY = 0, shot = 0, last = 0, elapsed = 0, noticeUntil = 0;
   let bullets = [], particles = [], battle = null, pcSection = "board", selectedModule = null;
+  let introIndex = -1, battleView = false, lastBattleMessage = "", audioContext = null, audioFailed = false;
 
   const pcActions = document.getElementById("pc-actions");
   const moduleBackdrop = document.getElementById("module-backdrop");
@@ -174,6 +176,8 @@
         dirty = true;
       }
       data.capsules ??= 0; data.creatures ??= []; data.team ??= [];
+      if (data.introSeen === undefined) { data.introSeen = true; dirty = true; }
+      if (data.settings === undefined) { data.settings = { sfx: true, volume: 0.5 }; dirty = true; }
       if (data.seen === undefined) { data.seen = [...data.creatures]; dirty = true; }
       data.blackBox ??= { repaired: [] }; data.upgrades ??= [];
       const validProgression = Number.isSafeInteger(data.capsules) && data.capsules >= 0 &&
@@ -187,7 +191,9 @@
         new Set(data.blackBox.repaired).size === data.blackBox.repaired.length &&
         data.blackBox.repaired.every(id => blackBoxModules.some(module => module.id === id)) &&
         Array.isArray(data.upgrades) && new Set(data.upgrades).size === data.upgrades.length &&
-        data.upgrades.every(id => shipUpgrades.some(upgrade => upgrade.id === id));
+        data.upgrades.every(id => shipUpgrades.some(upgrade => upgrade.id === id)) &&
+        typeof data.introSeen === "boolean" && data.settings && typeof data.settings.sfx === "boolean" &&
+        Number.isFinite(data.settings.volume) && data.settings.volume >= 0 && data.settings.volume <= 1;
       if (!validProgression) throw new Error("Salvataggio non valido");
       save = data;
     }
@@ -266,12 +272,27 @@
     }
   }
   function flash(text) { notice.textContent = text; notice.hidden = false; noticeUntil = elapsed + 3.5; }
+  function sound(frequency = 480) {
+    if (!save.settings.sfx || !save.settings.volume || audioFailed) return;
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try {
+      audioContext ||= new Audio();
+      if (audioContext.state === "suspended") audioContext.resume().catch(() => { audioFailed = true; flash("Audio non disponibile su questo dispositivo."); });
+      const tone = audioContext.createOscillator(), gain = audioContext.createGain(), now = audioContext.currentTime;
+      tone.type = "sine"; tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(save.settings.volume * .08, now);
+      gain.gain.exponentialRampToValueAtTime(.001, now + .12);
+      tone.connect(gain); gain.connect(audioContext.destination); tone.start(now); tone.stop(now + .12);
+    } catch (_) { audioFailed = true; flash("Audio non disponibile su questo dispositivo."); }
+  }
   function resetDialogScroll() {
     const card = document.querySelector(".dialog-card");
     if (card) card.scrollTop = 0;
   }
   function openDialog(kicker, title, text) {
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
+    if (!battle) battleView = false;
     dialog.classList.remove("battle-mode", "pc-mode"); closeModule();
     document.getElementById("dialog-close").hidden = false;
     pcActions.hidden = true;
@@ -280,7 +301,14 @@
     document.getElementById("dialog-text").textContent = text;
     dialog.hidden = false;
   }
-  function closeDialog() { battle = null; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode"); closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true; }
+  function closeDialog() {
+    if (battle && !battleView) {
+      closeModule(); battleView = true; dialog.classList.remove("pc-mode"); dialog.classList.add("battle-mode");
+      document.getElementById("dialog-close").hidden = true; pcActions.hidden = false;
+      renderBattle(lastBattleMessage); return;
+    }
+    battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode"); closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true;
+  }
   function nearby() {
     const p = save.player;
     const choices = (save.world === "space" ? spaceSigns : planetSigns).map(sign => ({ ...sign, kind: "sign", distance: Math.hypot(p.x - sign.x, p.y - sign.y), range: 95 }));
@@ -291,6 +319,9 @@
     else {
       choices.push({ kind: "ship", x: 950, y: 1280, title: "TORNA NELL'UNIVERSO", distance: Math.hypot(p.x - 950, p.y - 1280), range: 90 });
       for (const relic of relics) if (!save.relics.includes(relic.id)) choices.push({ ...relic, kind: "relic", distance: Math.hypot(p.x - relic.x, p.y - relic.y), range: 80 });
+    }
+    for (const rock of rocks) if (rock.world === save.world && !save.destroyed.includes(rock.id)) {
+      choices.push({ ...rock, kind: "resource", distance: Math.hypot(p.x - rock.x, p.y - rock.y), range: rock.size + 28 });
     }
     return choices.filter(item => item.distance <= item.range).sort((a, b) => a.distance - b.distance)[0];
   }
@@ -331,6 +362,63 @@
     button.className = "pc-action"; button.textContent = text; button.dataset.pcAction = action;
     button.disabled = disabled; button.addEventListener("click", () => performPcAction(action));
     return button;
+  }
+  const introPages = [
+    ["BACKUP ENTROPICO", "L'universo è un backup entropico: copie di realtà decadono in un archivio senza origine.\n\n«Ottimo. Anche il cosmo ha perso l'originale.»"],
+    ["SCATOLA NERA", "La Scatola Nera danneggiata conserva quattro frammenti di telemetria del passato.\n\n«Speriamo non sia un'altra fottuta password.»"],
+    ["QUATTRO MATERIALI", "Bio-polimeri, metalli, cristalli e isotopi: servono 10 unità dedicate per ogni modulo.\n\n«Quaranta pezzi di merda cosmica. Si comincia bene.»"]
+  ];
+  function showIntro() {
+    const [title, text] = introPages[introIndex];
+    openDialog(`TRASMISSIONE ${introIndex + 1}/${introPages.length}`, title, text);
+    pcActions.className = "pc-actions hub-actions"; pcActions.hidden = false;
+    pcActions.replaceChildren(pcButton(introIndex === introPages.length - 1 ? "INIZIA" : "AVANTI", "intro:next"), pcButton("SALTA", "intro:skip"));
+  }
+  function finishIntro() {
+    introIndex = -1; save.introSeen = true; dirty = true; persist(); closeDialog();
+  }
+  function openHub() {
+    battleView = false;
+    openDialog("TERMINALE DI BORDO", "Menu START", "");
+    pcActions.className = "pc-actions hub-actions"; pcActions.hidden = false;
+    pcActions.replaceChildren(
+      pcButton("⌘  PC DI BORDO", "hub:pc"),
+      pcButton("◈  ATLANTE", "atlas"),
+      pcButton("▤  DIARIO DI BORDO", "hub:journal"),
+      pcButton("⬡  SQUADRA / HANGAR", "hub:team"),
+      pcButton("⚙  IMPOSTAZIONI", "hub:settings"),
+      pcButton("▣  INVENTARIO", "hub:inventory"),
+      pcButton("▶  RIPRENDI", "hub:resume")
+    );
+    sound(540);
+  }
+  function openJournal() {
+    const logs = blackBoxModules.filter(module => save.blackBox.repaired.includes(module.id));
+    const progress = blackBoxModules.map(module => {
+      const completed = save.blackBox.repaired.includes(module.id);
+      return `${module.name}: ${completed ? 10 : Math.min(save.materials[module.material], 10)}/10${completed ? " · ripristinato" : ""}`;
+    });
+    const final = logs.length === blackBoxModules.length
+      ? "\n\nMESSAGGIO FINALE · L'universo non custodiva una risposta: era soltanto materia che fingeva di avere uno scopo.\n«Bellissimo. Ho riparato una scatola per scoprire che non gliene fregava un cazzo.»" : "";
+    openDialog("ARCHIVIO DI BORDO", "Diario di bordo",
+      `L'universo è un backup entropico. La Scatola Nera conserva frammenti del passato.\n\n${progress.join("\n")}\n\nUniverso ${percent("space")}% · Verdalia ${percent("planet")}%\nCreature ${save.seen.length}/${atlasRoster.length} · squadra ${save.team.length}/${MAX_TEAM} · capsule ${save.capsules}\n\nLOG SBLOCCATI\n${logs.length ? logs.map(module => module.log).join("\n\n") : "Nessun log decifrato."}${final}`);
+    pcActions.className = "pc-actions hub-actions"; pcActions.hidden = false;
+    pcActions.replaceChildren(pcButton("← MENU START", "hub:menu"));
+  }
+  function openSettings() {
+    openDialog("SISTEMA", "Impostazioni", "");
+    pcActions.className = "pc-actions settings-actions"; pcActions.hidden = false;
+    const toggle = pcButton(`AUDIO / SFX · ${save.settings.sfx ? "ATTIVO" : "DISATTIVO"}`, "settings:sfx");
+    const label = pcElement("label", "settings-volume", `VOLUME · ${Math.round(save.settings.volume * 100)}%`);
+    const slider = document.createElement("input"); slider.type = "range"; slider.min = "0"; slider.max = "100"; slider.value = String(Math.round(save.settings.volume * 100));
+    slider.setAttribute("aria-label", "Volume effetti sonori");
+    slider.addEventListener("input", () => {
+      save.settings.volume = Number(slider.value) / 100; label.firstChild.textContent = `VOLUME · ${slider.value}%`;
+      dirty = true; persist();
+    });
+    label.append(slider);
+    const info = pcElement("p", "settings-info", !audioFailed && (window.AudioContext || window.webkitAudioContext) ? "Effetti sonori sintetici." : "Audio non disponibile su questo dispositivo.");
+    pcActions.replaceChildren(toggle, label, info, pcButton("← MENU START", "hub:menu"));
   }
   function pcElement(tag, className, text) {
     const element = document.createElement(tag);
@@ -433,21 +521,32 @@
       for (const id of save.creatures) {
         const active = save.team.includes(id);
         const creature = creatureById.get(id);
-        content.push(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name}`, `team:${id}`, !active && save.team.length >= MAX_TEAM));
+        content.push(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name}`, `team:${id}`, !!battle || (!active && save.team.length >= MAX_TEAM)));
       }
+      if (battle) content.push(pcElement("p", "pc-team-heading", "Squadra bloccata durante lo scontro."));
     }
     pcActions.replaceChildren(...content);
     if (selectedModule) renderModule();
   }
-  function openPc() {
+  function openPc(section = "board") {
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
-    closeModule(); pcSection = "board"; dialog.classList.remove("battle-mode"); dialog.classList.add("pc-mode");
+    closeModule(); pcSection = section; battleView = false; dialog.classList.remove("battle-mode"); dialog.classList.add("pc-mode");
     document.getElementById("dialog-close").hidden = false;
     document.getElementById("dialog-kicker").textContent = "TERMINALE DI BORDO";
     document.getElementById("dialog-title").textContent = "PC di bordo";
     dialog.hidden = false; pcActions.hidden = false; renderPc();
   }
   function performPcAction(action) {
+    if (action === "intro:skip") { finishIntro(); return; }
+    if (action === "intro:next") { if (++introIndex >= introPages.length) finishIntro(); else showIntro(); return; }
+    if (action === "hub:menu") { openHub(); return; }
+    if (action === "hub:resume") { closeDialog(); return; }
+    if (action === "hub:pc") { openPc(); return; }
+    if (action === "hub:team") { openPc("team"); return; }
+    if (action === "hub:journal") { openJournal(); return; }
+    if (action === "hub:settings") { openSettings(); return; }
+    if (action === "hub:inventory") { openInventory(); return; }
+    if (action === "settings:sfx") { save.settings.sfx = !save.settings.sfx; dirty = true; persist(); openSettings(); sound(); return; }
     if (action === "atlas") { openAtlas(); return; }
     if (action === "pc") { openPc(); return; }
     if (action.startsWith("section:")) { closeModule(); pcSection = action.slice(8); renderPc(); return; }
@@ -470,16 +569,16 @@
       }
     } else if (action.startsWith("team:")) {
       const id = action.slice(5);
-      if (save.team.includes(id)) save.team = save.team.filter(member => member !== id);
-      else if (save.creatures.includes(id) && save.team.length < MAX_TEAM) save.team.push(id);
+      if (!battle && save.team.includes(id)) save.team = save.team.filter(member => member !== id);
+      else if (!battle && save.creatures.includes(id) && save.team.length < MAX_TEAM) save.team.push(id);
     }
-    dirty = true; persist(); renderPc();
+    sound(660); dirty = true; persist(); renderPc();
   }
   function creatureArt(creature, seen) {
     return `<svg viewBox="0 0 72 72" aria-hidden="true" class="creature-art ${seen ? "" : "unknown"}" style="color:${seen ? creature.color : "#29404a"}">${creatureShape(creature, seen)}</svg>`;
   }
   function openAtlas() {
-    resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true; battle = null;
+    resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true; battleView = false;
     dialog.classList.remove("pc-mode"); closeModule();
     pcActions.className = "pc-actions atlas-grid";
     document.getElementById("dialog-kicker").textContent = "ARCHIVIO BIOLOGICO";
@@ -515,11 +614,13 @@
       .filter(item => item.distance <= 90 + activeBonuses().captureRange)
       .sort((a, b) => a.distance - b.distance)[0];
   }
+  function nearbyInteraction() {
+    const item = nearby(), target = nearbyCreature();
+    return target && (!item || target.distance < item.distance) ? { kind: "creature", ...target } : item;
+  }
   function captureCreature() {
     if (battle) { battleAction("capture"); return; }
-    const nearby = nearbyCreature();
-    if (!nearby) { flash("TELEMETRIA · Nessuna creatura in portata. Per una volta, il vuoto non è una metafora."); return; }
-    startBattle(nearby.creature);
+    flash("CAPSULA · Usa A per ingaggiare una creatura.");
   }
   function battleButton(text, action) {
     const button = document.createElement("button");
@@ -528,6 +629,7 @@
     return button;
   }
   function renderBattle(message) {
+    lastBattleMessage = message;
     const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
     const fighter = battle.fighter ? creatureById.get(battle.fighter) : null;
     pcActions.className = "pc-actions";
@@ -555,8 +657,9 @@
   }
   function startBattle(creature) {
     if (dialogOpen || save.creatures.includes(creature.id)) return;
+    sound(430);
     if (!save.seen.includes(creature.id)) { save.seen.push(creature.id); dirty = true; persist(); }
-    resetJoystick(); resetDialogScroll(); bullets = []; blockFire = true; dialogOpen = true; dialog.hidden = false; pcActions.hidden = false; dialog.classList.add("battle-mode");
+    resetJoystick(); resetDialogScroll(); bullets = []; blockFire = true; dialogOpen = true; battleView = true; dialog.hidden = false; pcActions.hidden = false; dialog.classList.add("battle-mode");
     document.getElementById("dialog-close").hidden = true;
     const teamHp = Object.fromEntries(save.team.map(id => [id, creatureById.get(id).hp || 80]));
     battle = { creature, hp: creature.maxHp, shipHp: 100, teamHp, fighter: save.team[0] || null, turn: 0, window: false, revived: false, guard: false, hinder: false, allyGuard: false, allyBoost: false };
@@ -589,6 +692,7 @@
   }
   function battleAction(action) {
     if (!battle) return;
+    sound(action === "capture" ? 740 : 560);
     const creature = battle.creature, threshold = creature.threshold || Math.floor(creature.maxHp / 4);
     if (action === "flee") { closeDialog(); flash("Ritirata completata. La creatura resta nel settore."); return; }
     if (action.startsWith("switch:")) {
@@ -644,14 +748,21 @@
     openDialog("STIVA", "Inventario", `${resourceLines()}\n\nCapsule di cattura: ${save.capsules}\nSquadra attiva (${active.length}/${MAX_TEAM}): ${active.join(", ") || "vuota"}\nHangar: ${hangar.join(", ") || "vuoto"}\n\nScatola Nera: ${repaired}/${blackBoxModules.length} moduli ripristinati\nPotenziamenti installati: ${save.upgrades.length}/${shipUpgrades.length}\nReliquie: ${save.relics.length ? relics.filter(item => save.relics.includes(item.id)).map(item => item.title).join(", ") : "nessuna"}\n\nQuattro categorie di risorse, sei posti in squadra e ancora nessun dannato cassetto per la roba.`);
   }
   function act() {
-    if (dialogOpen) { if (selectedModule) closeModule(); else if (!battle) closeDialog(); return; }
-    const item = nearby();
+    if (dialogOpen) {
+      if (introIndex >= 0) performPcAction("intro:next");
+      else if (selectedModule) closeModule();
+      else if (!battleView) closeDialog();
+      return;
+    }
+    const item = nearbyInteraction();
     if (!item) {
-      const target = nearbyCreature();
-      if (target) { startBattle(target.creature); return; }
       blockFire = false; fire(); return;
     }
+    if (item.kind === "creature") { startBattle(item.creature); return; }
     blockFire = true;
+    sound(540);
+    burst(item.x, item.y, "#80e8d2");
+    if (item.kind === "resource") { collectResource(item); return; }
     if (item.kind === "sign") openDialog("CARTELLO", item.title, item.text);
     if (item.kind === "distant") openDialog("PIANETA SCOPERTO", item.name, item.text);
     if (item.kind === "relic") {
@@ -668,19 +779,19 @@
   }
   function press(control) {
     if (control === "start") {
-      if (state === "playing") {
-        if (dialogOpen) closeDialog();
-        resetJoystick(); state = "paused"; persist(); overlay.hidden = false;
-        document.getElementById("overlay-title").textContent = "MISSIONE IN PAUSA";
-        document.getElementById("overlay-description").textContent = "I tuoi progressi restano salvati su questo dispositivo.";
-        document.getElementById("launch").firstChild.textContent = "RIPRENDI ";
-      } else {
+      if (state !== "playing") {
         state = "playing"; overlay.hidden = true; discover(); updateHud(); persist();
+        if (!save.introSeen) { introIndex = 0; showIntro(); }
+      } else if (introIndex >= 0) {
+        finishIntro();
+      } else {
+        openHub();
       }
       return;
     }
     if (state !== "playing") return;
-    if (battle) { if (control === "capture") battleAction("capture"); return; }
+    if (introIndex >= 0 && control !== "a") return;
+    if (battleView) { if (control === "capture") battleAction("capture"); return; }
     if (control === "a") act();
     else if (control === "capture" && !dialogOpen) captureCreature();
     else if (control === "pc") {
@@ -691,7 +802,7 @@
     else if (control === "select") {
       if (dialogOpen) closeDialog();
       else openInventory();
-    } else if (control === "b" && !dialogOpen && boost <= 0) boost = 2;
+    }
   }
   function acquire(control, source) {
     const alreadyHeld = held.has(control);
@@ -746,8 +857,9 @@
     };
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, end);
   });
-  const keyMap = { ArrowUp:"up", w:"up", ArrowDown:"down", s:"down", ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right", z:"a", x:"b", c:"capture", p:"pc", l:"atlas", Enter:"start", Shift:"select" };
+  const keyMap = { ArrowUp:"up", w:"up", ArrowDown:"down", s:"down", ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right", z:"a", c:"capture", p:"pc", l:"atlas", Enter:"start", Shift:"select" };
   window.addEventListener("keydown", event => {
+    if (event.target && event.target.tagName === "INPUT") return;
     const control = keyMap[event.key]; if (!control) return;
     event.preventDefault(); if (!activeKeys.has(event.key)) { activeKeys.add(event.key); acquire(control, keys); }
   });
@@ -758,7 +870,7 @@
     held.clear(); keys.clear(); pointers.clear(); activeKeys.clear(); buttonPointers.forEach(active => active.clear());
     resetJoystick(); blockFire = false; document.querySelectorAll(".is-pressed").forEach(button => button.classList.remove("is-pressed"));
     persist();
-    if (state === "playing") press("start");
+    if (state === "playing" && (!dialogOpen || battleView)) press("start");
   }
   window.addEventListener("blur", clearInput);
   document.addEventListener("visibilitychange", () => { if (document.hidden) clearInput(); });
@@ -776,15 +888,23 @@
     bullets.push({ x: save.player.x + save.heading.x * 32, y: save.player.y + save.heading.y * 32, vx: save.heading.x * speed, vy: save.heading.y * speed, life: 1.4 });
     shot = Math.max(.09, .22 - activeBonuses().fireRate);
   }
+  function collectResource(rock) {
+    if (save.destroyed.includes(rock.id)) return;
+    save.destroyed.push(rock.id);
+    const found = materialTypes[rock.material];
+    save.materials[rock.material]++; dirty = true; persist(); updateHud();
+    burst(rock.x, rock.y, found.color); sound(720);
+    flash(`+1 ${found.name} · «${found.reaction}»`);
+  }
   function update(dt) {
     elapsed += dt;
     if (!notice.hidden && elapsed > noticeUntil) notice.hidden = true;
     if (state !== "playing" || dialogOpen) return;
-    boost = Math.max(0, boost - dt); shot -= dt; saveClock += dt;
+    shot -= dt; saveClock += dt;
     const keyboardX = Number(held.has("right")) - Number(held.has("left")), keyboardY = Number(held.has("down")) - Number(held.has("up"));
     const length = Math.hypot(keyboardX, keyboardY);
     const dx = length ? keyboardX / length : stickX, dy = length ? keyboardY / length : stickY;
-    const magnitude = Math.hypot(dx, dy), speed = (boost > 1.75 ? 450 : 215) * (1 + activeBonuses().speed);
+    const magnitude = Math.hypot(dx, dy), speed = 215 * (1 + activeBonuses().speed);
     if (magnitude > 0) {
       save.player.x = Math.max(25, Math.min(SIZE - 25, save.player.x + dx * speed * dt));
       save.player.y = Math.max(25, Math.min(SIZE - 25, save.player.y + dy * speed * dt));
@@ -792,33 +912,21 @@
       const marker = document.getElementById("map-player");
       if (marker) { marker.style.left = `${(save.player.x % CELL) / CELL * 100}%`; marker.style.top = `${(save.player.y % CELL) / CELL * 100}%`; }
     }
-    const item = nearby(), target = nearbyCreature();
-    interaction.hidden = !item && !target;
-    if (item) interaction.textContent = `A · ${item.kind === "sign" ? "LEGGI CARTELLO" : item.kind === "relic" ? "RACCOGLI RELIQUIA" : item.title}`;
-    else if (target) interaction.textContent = `A · AFFRONTA ${save.seen.includes(target.creature.id) ? target.creature.name : "???"}`;
+    const item = nearbyInteraction();
+    interaction.hidden = !item;
+    if (item) interaction.textContent = item.kind === "creature"
+      ? `A · AFFRONTA ${save.seen.includes(item.creature.id) ? item.creature.name : "???"}`
+      : `A · ${item.kind === "sign" ? "LEGGI CARTELLO" : item.kind === "relic" ? "RACCOGLI RELIQUIA" : item.kind === "resource" ? "ESTRAI MATERIALE" : item.title}`;
     if (held.has("a") && !blockFire && !item) fire();
     for (const bullet of bullets) {
       bullet.x += bullet.vx * dt; bullet.y += bullet.vy * dt; bullet.life -= dt;
       for (const rock of rocks) {
         if (rock.world !== save.world || save.destroyed.includes(rock.id)) continue;
         if (Math.hypot(bullet.x - rock.x, bullet.y - rock.y) < rock.size + 5) {
-          bullet.life = 0; save.destroyed.push(rock.id);
-          const resource = rock.material;
-          save.materials[resource]++; dirty = true; persist(); updateHud();
-          burst(rock.x, rock.y, materialTypes[resource].color);
-          const found = materialTypes[resource];
-          flash(`+1 ${found.category} · ${found.name}: ${found.lore}.\n«${found.reaction}»`); break;
+          bullet.life = 0; collectResource(rock); break;
         }
       }
       if (bullet.life <= 0) continue;
-      for (const creature of creatures) {
-        if (creature.world !== save.world || save.creatures.includes(creature.id)) continue;
-        if (Math.hypot(bullet.x - creature.x, bullet.y - creature.y) < 27) {
-          bullet.life = 0; startBattle(creature);
-          break;
-        }
-      }
-      if (dialogOpen) break;
     }
     bullets = bullets.filter(b => b.life > 0);
     for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }

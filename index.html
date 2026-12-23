@@ -9,7 +9,7 @@
   <meta name="description" content="RPG spaziale: ripara la Scatola Nera, cattura fauna aliena e rimappa i dati del passato.">
   <title>Cosmo Pixel — avventura spaziale</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23071827'/%3E%3Cpath d='M16 3 25 24 16 21 7 24Z' fill='%235fe5eb'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=20261223-8">
+  <link rel="stylesheet" href="style.css?v=20261223-10">
 </head>
 <body>
   <main class="game" aria-label="Gioco spaziale Cosmo Pixel">
@@ -20,12 +20,6 @@
       <div class="stats" aria-live="polite">
         <div><small>UNIVERSO</small><strong id="space-progress">0%</strong></div>
         <div><small>VERDALIA</small><strong id="planet-progress">0%</strong></div>
-      </div>
-      <div class="menu-buttons">
-        <button data-control="select" aria-label="Apri inventario" title="Inventario">▣<span>SELECT</span></button>
-        <button data-control="pc" aria-label="Apri PC di bordo" title="PC di bordo">⌘<span>PC</span></button>
-        <button data-control="atlas" aria-label="Apri atlante delle creature" title="Atlante">◈<span>ATLANTE</span></button>
-        <button data-control="start" aria-label="Inizia o metti in pausa" title="Pausa">Ⅱ<span>START</span></button>
       </div>
     </header>
 
@@ -47,9 +41,9 @@
       <div class="intro">
         <div class="intro-kicker">✦ &nbsp; ALLACCIA LE CINTURE &nbsp; ✦</div>
         <h1 id="overlay-title">PRONTO AL <span>DECOLLO?</span></h1>
-        <p id="overlay-description">Esplora l'universo, atterra su Verdalia e scandaglia i suoi residui ontologici. Premi A vicino ai cartelli: la telemetria è seria, il pilota molto meno.</p>
+        <p id="overlay-description">Un universo in decadimento. Una scatola nera. Nessuna garanzia.</p>
         <button class="launch" data-control="start" id="launch">INIZIA LA MISSIONE <span>➜</span></button>
-        <p class="intro-help">LEVETTA PER MUOVERTI <i>•</i> A PER INTERAGIRE O SPARARE <i>•</i> C PER CATTURARE IN BATTAGLIA <i>•</i> PC E ATLANTE IN ALTO</p>
+        <p class="intro-help">MUOVI <i>•</i> A INTERAGISCI <i>•</i> START MENU</p>
       </div>
     </section>
 
@@ -59,13 +53,13 @@
           <div class="joystick-knob" aria-hidden="true"></div>
         </div>
       </div>
+      <button class="start-control" data-control="start" aria-label="Apri menu START">START</button>
       <div class="action-buttons">
-        <div class="action-wrap"><button class="action boost" data-control="b" aria-label="B, scatto">B</button><span>SCATTO</span></div>
         <div class="action-wrap capture-wrap"><button class="action capture" data-control="capture" aria-label="C, usa una capsula per catturare una creatura">C</button><span>CAPSULA</span></div>
         <div class="action-wrap"><button class="action fire" data-control="a" aria-label="A, interagisci o spara">A</button><span>AZIONE</span></div>
       </div>
     </div>
   </main>
-  <script src="game.js?v=20261223-9"></script>
+  <script src="game.js?v=20261223-10"></script>
 </body>
 </html>
