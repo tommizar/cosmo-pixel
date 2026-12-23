@@ -2844,6 +2844,108 @@
     ctx.moveTo(x + width * .5, y - height); ctx.lineTo(x + width * .5, y);
     ctx.stroke();
   }
+  function drawNebulaCloud(x, y, rx, ry, colors, rotation = 0) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rotation);
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = .42;
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.beginPath();
+      ctx.ellipse((i - 2) * rx * .18, Math.sin(i * 1.7) * ry * .18,
+        rx * (.42 + i % 2 * .09), ry * (.24 + i % 3 * .06),
+        i * .31, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = .8;
+    ctx.strokeStyle = "#d7fff44d"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * .72, ry * .36, -.08, .18, Math.PI * 1.72); ctx.stroke();
+    ctx.restore();
+  }
+  function drawGasVapor(x, y, scale = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(elapsed * .28 + x) * .05);
+    ctx.globalAlpha = .58;
+    ctx.fillStyle = "#b8e8cf"; ctx.beginPath(); ctx.arc(-18 * scale, 2 * scale, 18 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#78b9aa"; ctx.beginPath(); ctx.arc(8 * scale, -13 * scale, 24 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#d4f1c8"; ctx.beginPath(); ctx.arc(28 * scale, 9 * scale, 15 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#dfffeab8"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-28 * scale, 22 * scale); ctx.quadraticCurveTo(-3 * scale, 50 * scale, 34 * scale, 23 * scale); ctx.stroke();
+    ctx.restore();
+  }
+  function drawCartoonOutpost(x, y, scale = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    ctx.fillStyle = "#253942"; ctx.strokeStyle = "#111e27"; ctx.lineWidth = 5;
+    shape([[-58,-30],[28,-42],[58,-18],[50,28],[-48,28]], "#b99470", "#4b3d32", 4);
+    shape([[-36,-28],[-18,-56],[12,-54],[26,-28]], "#d0b18a", "#4b3d32", 4);
+    ctx.fillStyle = "#87c4b2"; ctx.fillRect(-4, -20, 18, 15);
+    ctx.strokeStyle = "#d7eee0"; ctx.lineWidth = 2; ctx.strokeRect(-4, -20, 18, 15);
+    ctx.strokeStyle = "#3e4e50"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(38, -34); ctx.lineTo(38, -78); ctx.stroke();
+    ctx.fillStyle = "#f4da78"; ctx.beginPath(); ctx.arc(38, -82, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff2bd"; ctx.beginPath(); ctx.arc(-27, 3, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawCartoonRuins(x, y, scale = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    ctx.fillStyle = "#3d4a49"; ctx.strokeStyle = "#1b292c"; ctx.lineWidth = 5;
+    ctx.fillRect(-48, -70, 18, 95); ctx.fillRect(20, -96, 20, 121);
+    ctx.beginPath(); ctx.moveTo(-30, -28); ctx.lineTo(20, -42); ctx.lineTo(20, -8); ctx.lineTo(-30, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#8c7c64"; ctx.fillRect(-44, -48, 10, 14); ctx.fillRect(24, -72, 12, 16);
+    ctx.strokeStyle = "#6e8e7d"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-39, -34); ctx.lineTo(-39, -24); ctx.moveTo(-39, -24); ctx.quadraticCurveTo(-28, -13, -18, -28); ctx.stroke();
+    ctx.restore();
+  }
+  function drawCartoonPlant(x, y, scale = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    ctx.strokeStyle = "#31584c"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(0, 24); ctx.quadraticCurveTo(-4, -2, 8, -30); ctx.stroke();
+    ctx.fillStyle = "#62aa75"; ctx.beginPath(); ctx.ellipse(-12, -4, 18, 8, -.55, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#81c98b"; ctx.beginPath(); ctx.ellipse(14, -15, 17, 8, .55, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#b7d992"; ctx.beginPath(); ctx.ellipse(2, -33, 10, 16, .12, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawCartoonPlanet(planet) {
+    ctx.save(); ctx.translate(planet.x, planet.y);
+    ctx.shadowColor = "#80e2c9"; ctx.shadowBlur = planet.radius > 60 ? 18 : 10;
+    circle(0, 0, planet.radius, planet.color);
+    ctx.shadowBlur = 0;
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, planet.radius, 0, Math.PI * 2); ctx.clip();
+    ctx.globalAlpha = .42;
+    ctx.strokeStyle = planet.environment === "oceanico" ? "#a8ddd0" : planet.environment === "gassoso" ? "#f2d2aa" : "#c1ae8d";
+    ctx.lineWidth = Math.max(5, planet.radius * .11);
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath(); ctx.moveTo(-planet.radius, i * planet.radius * .28);
+      ctx.bezierCurveTo(-planet.radius * .35, i * planet.radius * .28 - planet.radius * .18,
+        planet.radius * .35, i * planet.radius * .28 + planet.radius * .18, planet.radius, i * planet.radius * .28);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = .32;
+    for (const [rx, ry, radius] of [[-.42,-.28,.14], [.32,.12,.1], [.05,.48,.16]]) {
+      circle(planet.radius * rx, planet.radius * ry, planet.radius * radius, "#18333e");
+    }
+    ctx.restore();
+    ctx.fillStyle = "#fff5c4"; ctx.beginPath(); ctx.arc(-planet.radius * .28, -planet.radius * .34, planet.radius * .14, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawCartoonBody(body) {
+    ctx.save(); ctx.translate(body.x, body.y);
+    if (body.type === "satellite") {
+      ctx.fillStyle = "#a7b4af"; ctx.strokeStyle = "#405866"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, body.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#5d7a7d"; ctx.beginPath(); ctx.arc(-8, -7, body.radius * .38, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#5fb4bb"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(body.radius * .35, -body.radius * .2); ctx.lineTo(body.radius * 1.25, -body.radius * .7); ctx.stroke();
+      ctx.fillStyle = "#78b9b3"; ctx.fillRect(body.radius * 1.05, -body.radius * 1.02, body.radius * .55, body.radius * .28);
+    } else {
+      ctx.fillStyle = "#806e62"; ctx.strokeStyle = "#2e3b40"; ctx.lineWidth = 5;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const angle = i / 10 * Math.PI * 2, radius = body.radius * (i % 2 ? .78 : 1);
+        const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#4a5050"; ctx.beginPath(); ctx.arc(-8, 3, body.radius * .28, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
   function drawPlanetSurface(planet, cameraX, cameraY) {
     const palette = planet.environment === "oceanico"
       ? ["#214c4d", "#3d7370", "#284f53"]
@@ -2863,6 +2965,12 @@
       const x = (i * 313 + 89) % SIZE, y = (i * 547 + 141) % SIZE;
       circle(x, y, 18 + i % 30, i % 2 ? "#18282b" : palette[2]);
     }
+    ctx.globalAlpha = .72;
+    drawCartoonOutpost(250, 1080, .72);
+    drawCartoonRuins(1710, 760, .68);
+    drawCartoonPlant(620, 1810, .9);
+    drawCartoonPlant(1450, 360, .72);
+    ctx.globalAlpha = .27;
     if (planet.id === "ferrox") {
       ctx.strokeStyle = "#1c282b"; ctx.lineWidth = 20;
       for (let i = 0; i < 8; i++) {
@@ -2891,6 +2999,9 @@
         ctx.beginPath(); ctx.arc(x, y, radius, Math.PI, 0); ctx.lineTo(x + radius, y + 55); ctx.lineTo(x + 18, y + 45); ctx.lineTo(x - 24, y + 66); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x + radius + 16, y + 30); ctx.lineTo(x + radius + 16, y - 100); ctx.lineTo(x + radius + 44, y - 125); ctx.stroke();
       }
+      ctx.globalAlpha = .68;
+      drawCartoonRuins(1300, 1700, .72);
+      ctx.globalAlpha = .27;
     } else if (planet.environment === "oceanico") {
       ctx.fillStyle = "#244f52";
       for (const [x, y, rx, ry] of [[340,380,360,170],[1040,850,440,210],[1640,1420,420,190],[510,1640,320,145]]) {
@@ -2902,6 +3013,19 @@
       ctx.moveTo(1120, 1550); ctx.lineTo(1440, 1530); ctx.lineTo(1570, 1610); ctx.lineTo(1880, 1590); ctx.stroke();
       ctx.fillStyle = "#26383a"; ctx.fillRect(760, 420, 210, 50); ctx.fillRect(900, 395, 35, 115);
       ctx.strokeStyle = "#81908b"; ctx.lineWidth = 4; ctx.strokeRect(760, 420, 210, 50);
+      ctx.globalAlpha = .62;
+      drawCartoonOutpost(420, 1280, .58);
+      drawCartoonRuins(1710, 500, .55);
+      ctx.globalAlpha = .27;
+    } else if (planet.environment === "gassoso") {
+      ctx.globalAlpha = .5;
+      for (const [x, y, rx, ry] of [[260,620,320,95],[820,430,390,110],[1450,980,420,120],[1120,1680,330,100]]) {
+        ctx.fillStyle = "#d0b2a0"; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, -.08, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#9dc7bf"; ctx.lineWidth = 8; ctx.beginPath(); ctx.ellipse(x, y, rx * .75, ry * .48, -.08, .2, Math.PI * 1.7); ctx.stroke();
+      }
+      ctx.globalAlpha = .68;
+      drawCartoonOutpost(1550, 1280, .6);
+      ctx.globalAlpha = .27;
     } else {
       ctx.strokeStyle = "#1d292d"; ctx.lineWidth = 18;
       for (let i = 0; i < 9; i++) {
@@ -2941,15 +3065,24 @@
       nebula.addColorStop(0, "#287b7d"); nebula.addColorStop(1, "#0a2634");
       ctx.fillStyle = nebula; ctx.fillRect(0, 0, SIZE, SIZE);
       for (let i = 0; i < 180; i++) circle((i * 331 + 57) % SIZE, (i * 719 + 113) % SIZE, i % 7 === 0 ? 2 : 1, "#d8fff1a8");
+      drawNebulaCloud(430, 420, 330, 180, ["#7f67ad", "#d18ab0", "#56a2b5"], -.18);
+      drawNebulaCloud(1510, 720, 390, 210, ["#5eb5a4", "#91b9a1", "#6870ad"], .12);
+      drawNebulaCloud(1080, 1510, 300, 160, ["#c49a63", "#a76678", "#5e8fb0"], -.04);
+      drawGasVapor(330, 1180, 1.2);
+      drawGasVapor(1740, 1530, .85);
+      for (let i = 0; i < 34; i++) {
+        const x = (i * 347 + 123) % SIZE, y = (i * 571 + 211) % SIZE;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(i * .73);
+        shape([[-14,-5],[8,-12],[18,5],[10,15],[-16,10]], i % 3 ? "#61777c" : "#806f64", "#b1c7bd", 2);
+        ctx.restore();
+      }
       for (const planet of currentPlanets()) {
-        circle(planet.x, planet.y, planet.radius, planet.color);
-        circle(planet.x - 17, planet.y - 20, planet.radius * .2, "#fff5d144");
+        drawCartoonPlanet(planet);
         const completion = planetCompletion(planet.id).total;
         label(`${planet.name.toUpperCase()} · ${percentage(completion)}%${completion === 1 ? " ✓" : ""}`, planet.x, planet.y - planet.radius - 16, "#f5ffd2");
       }
       for (const body of currentBodies()) {
-        circle(body.x, body.y, body.radius, body.type === "satellite" ? "#8c9fa7" : "#a78370");
-        circle(body.x - 8, body.y - 7, 5, "#273f48");
+        drawCartoonBody(body);
         label(body.name.toUpperCase(), body.x, body.y - body.radius - 16, "#dce9e4");
       }
       drawSign({ ...sectorTerminal });
@@ -2964,11 +3097,35 @@
       }
     } else {
       if (save.world === "body") {
-        const index = 1;
+        const body = bodyById.get(journey.body);
+        const index = body?.type === "asteroide" ? 2 : 1;
         ctx.fillStyle = ["#29484a", "#3c4447", "#313e50", "#3c4946"][index % 4]; ctx.fillRect(0, 0, SIZE, SIZE);
         for (let i = 0; i < 80; i++) {
           const x = (i * 313 + 89 + index * 43) % SIZE, y = (i * 547 + 141 + index * 79) % SIZE;
           circle(x, y, 8 + i % 16, i % 2 ? "#87b0a333" : "#101f3066");
+        }
+        if (body?.type === "satellite") {
+          ctx.save(); ctx.globalAlpha = .72;
+          ctx.strokeStyle = "#7d8e8e"; ctx.lineWidth = 12;
+          for (const [x, y, rx, ry] of [[420,480,180,95],[1160,760,260,120],[1580,1510,220,105],[580,1580,150,78]]) {
+            ctx.beginPath(); ctx.ellipse(x, y, rx, ry, -.08, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = "#536466"; ctx.beginPath(); ctx.ellipse(x, y, rx * .68, ry * .34, -.08, 0, Math.PI * 2); ctx.fill();
+          }
+          drawCartoonOutpost(1120, 1280, .8);
+          ctx.strokeStyle = "#7f9792"; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(720, 720); ctx.lineTo(720, 590); ctx.lineTo(820, 520); ctx.stroke();
+          ctx.fillStyle = "#d7bf72"; ctx.beginPath(); ctx.arc(820, 520, 14, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.save(); ctx.globalAlpha = .82;
+          for (const [x, y, radius] of [[420,520,210],[1180,390,170],[1580,1160,240],[730,1580,190]]) {
+            ctx.fillStyle = "#303943"; ctx.strokeStyle = "#7d6b61"; ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.moveTo(x-radius*.8,y); ctx.lineTo(x-radius*.2,y-radius); ctx.lineTo(x+radius*.75,y-radius*.45);
+            ctx.lineTo(x+radius,y+radius*.4); ctx.lineTo(x+radius*.25,y+radius); ctx.lineTo(x-radius*.7,y+radius*.55); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#1b252c"; ctx.beginPath(); ctx.arc(x, y, radius*.28, 0, Math.PI*2); ctx.fill();
+          }
+          ctx.restore();
         }
       } else if (journey.planet !== "verdalia") {
         drawPlanetSurface(planetById.get(journey.planet), cameraX, cameraY);
@@ -2997,6 +3154,10 @@
         ctx.fillStyle = "#568f84"; ctx.beginPath(); ctx.ellipse(x, y, 55, 22, -.2, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#b5ddab"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x - 5, y, 11, 0, Math.PI); ctx.stroke();
       }
+      drawCartoonOutpost(780, 720, .88);
+      drawCartoonRuins(1740, 980, .78);
+      drawCartoonPlant(260, 760, 1.25);
+      drawCartoonPlant(1220, 1780, 1.05);
       if (areaName() === "PALUDE APPICCICOSA") drawStickyMarsh(cameraX, cameraY);
       }
       ship(950, 1280);

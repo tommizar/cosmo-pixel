@@ -1364,6 +1364,15 @@ test("le 8 nuove creature hanno scheda, mosse, statistiche e artwork SVG", () =>
   }
 });
 
+test("lo spazio contiene nebulose e i corpi hanno fondali distinti", () => {
+  assert.match(source, /drawNebulaCloud\(/);
+  assert.match(source, /drawGasVapor\(/);
+  assert.match(source, /drawCartoonPlanet\(/);
+  assert.match(source, /drawCartoonBody\(/);
+  assert.match(source, /drawCartoonOutpost\(/);
+  assert.match(source, /drawCartoonRuins\(/);
+});
+
 test("ogni creatura attiva ha una sprite PNG trasparente a risoluzione piena", () => {
   const files = ["nakrion", "varkhel", "aurexis", "dromm", "ishkara", "ooblith", "nivorath", "velum",
     "grumoth", "thessyr", "khepruun", "zalmyr", "velox", "troll-gigante"];

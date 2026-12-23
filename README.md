@@ -23,6 +23,8 @@ Il **Core Bus** raggruppa le schede Core Bus, Albero, Scatole, Fabbrica e Squadr
 
 I pannelli interni usano una cornice blue-tech con bordo giallo, titolo giallo centrato, chiusura rossa e focus giallo/verde coerenti con i reference di configurazione. Le tab di categoria sono scorrevoli, i potenziamenti stanno in una griglia a due colonne e il pannello selezionato resta compatto sul lato sinistro in formato 9:16.
 
+Pianeti e corpi minori hanno fondali procedurali cartoon: biomi rocciosi, oceanici e gassosi mostrano rilievi, crateri, cupole, tubi, avamposti e rovine con contrasto ridotto rispetto a nave e oggetti. Lo spazio aggiunge nebulose, nubi di gas, detriti e raffigurazioni distinte per pianeti, satelliti e asteroidi. Le reliquie mantengono silhouette leggibili e artwork materico nella Stiva e nelle schede.
+
 Le capsule si fabbricano dalla scheda **Fabbrica**. La Stiva tattica usa patch consumabili in battaglia e si amplia con i potenziamenti. La scheda Squadra gestisce fino a sei creature e mantiene Nyxie nello slot 1 fisso; i bonus attivi della squadra si applicano alla nave. La nuova partita azzera tutti i rami e conserva solo Nyxie come compagna iniziale.
 
 La **Stiva** è un archivio a righe: micro-illustrazione, nome e quantità. A apre la scheda illustrata dell'oggetto; B torna alla lista e, dalla lista, esce. **START → Core Bus · Reperti** raccoglie le reliquie scoperte con una scheda e un artwork dedicati. I cartelli mostrano una mini-illustrazione del luogo, senza collegarsi ad altri menu. Nyxie mantiene l'artwork materico dell'Atlante e della battaglia; il suo sprite semplificato resta specifico dell'overworld.
