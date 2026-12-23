@@ -24,7 +24,7 @@ function game(initial, shared = {}) {
       this.id = id; this.hidden = false; this.textContent = ""; this.dataset = {};
       this.style = { setProperty() {} }; this.listeners = new Map(); this.firstChild = { textContent: "" };
       this.classes = new Set();
-      this.classList = { add: name => this.classes.add(name), remove: name => this.classes.delete(name) };
+      this.classList = { add: (...names) => names.forEach(name => this.classes.add(name)), remove: (...names) => names.forEach(name => this.classes.delete(name)) };
     }
     addEventListener(type, fn) { this.listeners.set(type, fn); }
     setAttribute(name, value) { this[name] = value; }
@@ -41,7 +41,7 @@ function game(initial, shared = {}) {
   const ctx = new Proxy({}, { get: (target, property) => target[property] || (property === "createRadialGradient" ? () => gradient : () => {}), set: (target, property, value) => (target[property] = value, true) });
   node("game").getContext = () => ctx;
   const document = {
-    hidden: false, getElementById: node, createElement: () => new Element(),
+    hidden: false, getElementById: node, createElement: () => new Element(), createElementNS: () => new Element(),
     querySelector: () => null, querySelectorAll: () => [],
     addEventListener: (type, fn) => events.set("document:" + type, fn)
   };
@@ -67,9 +67,18 @@ function game(initial, shared = {}) {
 }
 
 function clickPcAction(g, action) {
-  const button = g.node("pc-actions").children.find(item => item.dataset.pcAction === action);
+  const button = findAction(g, action);
   assert.ok(button, `missing PC action: ${action}`);
   button.listeners.get("click")();
+}
+function descendants(element) {
+  return [element, ...(element.children || []).flatMap(descendants)];
+}
+function findAction(g, action) {
+  return [g.node("pc-actions"), g.node("module-content")].flatMap(descendants).find(item => item.dataset.pcAction === action);
+}
+function contentText(element) {
+  return descendants(element).map(item => item.textContent).join("\n");
 }
 function battleAction(g, action) {
   const button = g.node("pc-actions").children.find(item => item.dataset.battleAction === action);
@@ -189,11 +198,19 @@ test("i salvataggi legacy migrano i materiali senza perdere i progressi", () => 
 test("il PC ripara i quattro moduli e sblocca log e messaggio finale", () => {
   const g = game(fixture("space", 800, 1000, { materials: { polymer: 10, metal: 10, crystal: 10, isotope: 10 } }));
   g.start(); g.press("p");
-  for (const id of ["stasis", "telemetry", "optics", "memory"]) clickPcAction(g, `repair:${id}`);
+  for (const id of ["stasis", "telemetry", "optics", "memory"]) {
+    clickPcAction(g, `module:${id}`);
+    clickPcAction(g, `repair:${id}`);
+    assert.match(contentText(g.node("module-content")), /Ripristinato: 10\/10/);
+    g.press("z");
+    assert.equal(g.node("module-backdrop").hidden, true);
+    assert.equal(g.node("dialog").hidden, false);
+  }
   assert.deepEqual(g.saved().blackBox.repaired, ["stasis", "telemetry", "optics", "memory"]);
   assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
-  assert.match(g.node("dialog-text").textContent, /MESSAGGIO FINALE/);
-  assert.match(g.node("dialog-text").textContent, /non custodiva una risposta/i);
+  clickPcAction(g, "core");
+  assert.match(contentText(g.node("module-content")), /MESSAGGIO FINALE/);
+  assert.match(contentText(g.node("module-content")), /non custodiva una risposta/i);
 });
 
 test("il PC fabbrica capsule e la cattura assegna la creatura alla squadra attiva", () => {
@@ -220,6 +237,7 @@ test("la squadra è limitata a sei e le creature in più restano nell'hangar", (
   const g = game(fixture("space", 800, 1000, { creatures: roster, team: roster.slice(0, 6) }));
   g.start(); g.press("p");
   assert.match(g.node("dialog-text").textContent, /Hangar: 2 creature/);
+  clickPcAction(g, "section:team");
   clickPcAction(g, "team:lume");
   clickPcAction(g, "team:ferrite");
   assert.equal(g.saved().team.length, 6);
@@ -233,14 +251,45 @@ test("l'albero del PC applica prerequisiti e costi delle rimappature", () => {
     materials: { polymer: 5, metal: 5, crystal: 10, isotope: 4 }
   }));
   g.start(); g.press("p");
+  clickPcAction(g, "module:optics");
+  assert.equal(findAction(g, "upgrade:phase").disabled, true);
   clickPcAction(g, "upgrade:phase");
   assert.deepEqual(g.saved().upgrades, []);
+  g.press("z"); clickPcAction(g, "module:telemetry");
   clickPcAction(g, "upgrade:vector");
+  g.press("z"); clickPcAction(g, "module:optics");
   clickPcAction(g, "upgrade:phase");
   clickPcAction(g, "upgrade:causal");
   assert.deepEqual(g.saved().upgrades, ["vector", "phase", "causal"]);
   assert.deepEqual(g.saved().materials, { polymer: 0, metal: 0, crystal: 0, isotope: 0 });
   assert.match(g.node("dialog-text").textContent, /portata cattura \+25/i);
+});
+
+test("nodi e cavi riflettono il salvataggio e il pannello si chiude senza uscire dal PC", () => {
+  const g = game(fixture("space", 800, 1000, {
+    materials: { polymer: 3, metal: 0, crystal: 0, isotope: 0 },
+    blackBox: { repaired: ["telemetry"] }, capsules: 2
+  }));
+  g.start(); g.press("p");
+  const cables = descendants(g.node("pc-actions")).filter(item => item["data-module"]);
+  assert.equal(cables.length, 4);
+  assert.match(cables.find(item => item["data-module"] === "telemetry").class, /is-active/);
+  assert.doesNotMatch(cables.find(item => item["data-module"] === "stasis").class, /is-active/);
+  assert.match(contentText(findAction(g, "craft")), /CAPSULE 2/);
+  clickPcAction(g, "module:stasis");
+  assert.match(contentText(g.node("module-content")), /Danneggiato: 3\/10/);
+  assert.equal(findAction(g, "repair:stasis").disabled, true);
+  g.node("module-backdrop").listeners.get("click")({ target: g.node("module-backdrop") });
+  assert.equal(g.node("module-backdrop").hidden, true);
+  assert.equal(g.node("dialog").hidden, false);
+  clickPcAction(g, "module:telemetry");
+  assert.match(contentText(g.node("module-content")), /Ripristinato: 10\/10/);
+  assert.match(contentText(g.node("module-content")), /LOG 02/);
+  g.node("module-close").listeners.get("click")();
+  assert.equal(g.node("module-backdrop").hidden, true);
+  const restored = game(null, g.shared);
+  restored.start(); restored.press("p"); clickPcAction(restored, "module:telemetry");
+  assert.match(contentText(restored.node("module-content")), /Ripristinato: 10\/10/);
 });
 
 test("l'atlante mostra le sagome incognite e rivela solo le creature incontrate, anche dopo il riavvio", () => {
@@ -350,9 +399,9 @@ test("la minimappa rivela i riferimenti solo nei settori visitati e rimuove le c
 test("scatola nera e albero sono raggiungibili dal PC", () => {
   const g = game(fixture("space", 800, 1000));
   g.start(); g.press("p");
-  clickPcAction(g, "section:blackbox");
-  assert.ok(g.node("pc-actions").children.some(node => node.dataset.pcAction === "repair:stasis"));
-  clickPcAction(g, "section:tree");
-  const vector = g.node("pc-actions").children.find(node => node.dataset.pcAction === "upgrade:vector");
-  assert.match(vector.textContent, /Frammenti di scafo/);
+  clickPcAction(g, "module:stasis");
+  assert.ok(findAction(g, "repair:stasis"));
+  g.press("z"); clickPcAction(g, "module:telemetry");
+  assert.ok(findAction(g, "upgrade:vector"));
+  assert.match(contentText(g.node("module-content")), /Frammenti di scafo/);
 });

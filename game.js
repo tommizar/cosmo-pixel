@@ -140,9 +140,13 @@
   let save = defaultSave(), storageAvailable = true, dirty = false, saveClock = 0;
   let state = "title", dialogOpen = false, blockFire = false, W = 0, H = 0, scale = 1;
   let stickPointer = null, stickX = 0, stickY = 0, boost = 0, shot = 0, last = 0, elapsed = 0, noticeUntil = 0;
-  let bullets = [], particles = [], battle = null, pcSection = "all";
+  let bullets = [], particles = [], battle = null, pcSection = "board", selectedModule = null;
 
   const pcActions = document.getElementById("pc-actions");
+  const moduleBackdrop = document.getElementById("module-backdrop");
+  const moduleContent = document.getElementById("module-content");
+  document.getElementById("module-close").addEventListener("click", closeModule);
+  moduleBackdrop.addEventListener("click", event => { if (event.target === moduleBackdrop) closeModule(); });
   function warning(text) {
     let node = document.querySelector(".storage-warning");
     if (!node) { node = document.createElement("div"); node.className = "storage-warning"; document.querySelector(".game").append(node); }
@@ -268,7 +272,7 @@
   }
   function openDialog(kicker, title, text) {
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
-    dialog.classList.remove("battle-mode");
+    dialog.classList.remove("battle-mode", "pc-mode"); closeModule();
     document.getElementById("dialog-close").hidden = false;
     pcActions.hidden = true;
     document.getElementById("dialog-kicker").textContent = kicker;
@@ -276,7 +280,7 @@
     document.getElementById("dialog-text").textContent = text;
     dialog.hidden = false;
   }
-  function closeDialog() { battle = null; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode"); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true; }
+  function closeDialog() { battle = null; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode"); closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true; }
   function nearby() {
     const p = save.player;
     const choices = (save.world === "space" ? spaceSigns : planetSigns).map(sign => ({ ...sign, kind: "sign", distance: Math.hypot(p.x - sign.x, p.y - sign.y), range: 95 }));
@@ -304,8 +308,6 @@
     return Object.entries(materialTypes).map(([key, item]) => `${item.category}: ${save.materials[key]} · ${item.name}`).join("\n");
   }
   function pcText() {
-    const repaired = new Set(save.blackBox.repaired);
-    const logs = blackBoxModules.filter(module => repaired.has(module.id)).map(module => module.log);
     const team = save.team.map(id => {
       const creature = creatureById.get(id);
       return `${creature.name} (${creature.bonusText})`;
@@ -319,23 +321,9 @@
       bonus.captureRange && `portata cattura +${bonus.captureRange}`
     ].filter(Boolean).join(" · ") || "nessun bonus attivo";
     return [
-      "PC DI BORDO · SCATOLA NERA DANNEGGIATA",
-      `Capsule di contenimento: ${save.capsules}`,
       `Squadra attiva ${team.length}/${MAX_TEAM}: ${team.join(", ") || "vuota"}`,
       `Hangar: ${hangar} creatur${hangar === 1 ? "a" : "e"} in deposito`,
-      `Bonus nave/PC: ${bonusText}`,
-      "",
-      "MODULI — 10 unità del materiale indicato ciascuno",
-      ...blackBoxModules.map(module => `${repaired.has(module.id) ? "RIPRISTINATO" : "DANNEGGIATO"} · ${module.name} · ${materialTypes[module.material].category}: ${save.materials[module.material]}/10`),
-      "",
-      "RIMAPPATURA DEI DATI DEL PASSATO",
-      ...shipUpgrades.map((upgrade, index) => `${["●", "├─", "└─"][index]} ${upgrade.name} — ${upgrade.effect}${save.upgrades.includes(upgrade.id) ? " · installato" : ""}`),
-      "",
-      "LOG SBLOCCATI",
-      ...(logs.length ? logs : ["Nessun log ripristinato. La scatola nera tace, con la grazia di un cadavere."]),
-      ...(repaired.size === blackBoxModules.length
-        ? ["", "MESSAGGIO FINALE · L'universo non custodiva una risposta: era soltanto materia che fingeva di avere uno scopo.", "«Bellissimo. Ho riparato una scatola per scoprire che non gliene fregava un cazzo.»"]
-        : [])
+      `Bonus nave/PC: ${bonusText}`
     ].join("\n");
   }
   function pcButton(text, action, disabled = false) {
@@ -344,40 +332,117 @@
     button.disabled = disabled; button.addEventListener("click", () => performPcAction(action));
     return button;
   }
-  function renderPc() {
-    pcActions.className = "pc-actions";
-    document.getElementById("dialog-text").textContent = pcText();
-    const buttons = [
-      pcButton("ATLANTE DELLE CREATURE", "atlas"),
-      pcButton("SCATOLA NERA E LOG", "section:blackbox"),
-      pcButton("ALBERO DI STRUTTURA", "section:tree"),
-      pcButton("SQUADRA E HANGAR", "section:team"),
-      pcButton("MOSTRA TUTTO", "section:all")
+  function pcElement(tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+  function closeModule() {
+    selectedModule = null;
+    moduleBackdrop.hidden = true;
+  }
+  function renderModule() {
+    const repaired = save.blackBox.repaired;
+    const module = blackBoxModules.find(entry => entry.id === selectedModule);
+    const content = [];
+    if (!module) {
+      document.getElementById("module-title").textContent = "Scatola Nera";
+      content.push(pcElement("p", "module-copy", `Decifrazione: ${repaired.length}/${blackBoxModules.length} moduli ripristinati.`));
+      const logs = blackBoxModules.filter(entry => repaired.includes(entry.id));
+      content.push(pcElement("h4", "", "LOG SBLOCCATI"));
+      if (!logs.length) content.push(pcElement("p", "module-copy", "Nessun log ripristinato. La scatola nera tace, con la grazia di un cadavere."));
+      for (const entry of logs) content.push(pcElement("p", "module-log", entry.log));
+      if (repaired.length === blackBoxModules.length) {
+        content.push(pcElement("h4", "", "MESSAGGIO FINALE"));
+        content.push(pcElement("p", "module-log", "L'universo non custodiva una risposta: era soltanto materia che fingeva di avere uno scopo.\n\n«Bellissimo. Ho riparato una scatola per scoprire che non gliene fregava un cazzo.»"));
+      }
+    } else {
+      const material = materialTypes[module.material];
+      const complete = repaired.includes(module.id);
+      const progress = complete ? 10 : Math.min(save.materials[module.material], 10);
+      document.getElementById("module-title").textContent = module.name;
+      content.push(pcElement("p", "module-category", material.category));
+      content.push(pcElement("p", "module-copy", `${material.name} · ${material.lore}.\nDisponibili: ${save.materials[module.material]} · ${complete ? "Ripristinato" : "Danneggiato"}: ${progress}/10`));
+      content.push(pcElement("p", "module-reaction", `PILOTA · «${material.reaction}»`));
+      const meter = pcElement("div", "module-meter");
+      meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", `Ripristino ${module.name}`);
+      meter.setAttribute("aria-valuemin", "0"); meter.setAttribute("aria-valuemax", "10"); meter.setAttribute("aria-valuenow", String(progress));
+      const fill = pcElement("span", "module-meter-fill"); fill.style.width = `${progress * 10}%`; meter.append(fill); content.push(meter);
+      content.push(pcButton(complete ? "MODULO RIPRISTINATO" : `RIPRISTINA · 10 ${material.name}`, `repair:${module.id}`, complete || save.materials[module.material] < 10));
+      content.push(pcElement("h4", "", "LOG DEL MODULO"));
+      content.push(pcElement("p", "module-log", complete ? module.log : "Dati frammentati. Ripristina il modulo per decifrare il log."));
+      const upgrades = shipUpgrades.filter(upgrade => Object.prototype.hasOwnProperty.call(upgrade.cost, module.material));
+      if (upgrades.length) content.push(pcElement("h4", "", "RIMAPPATURA · POTENZIAMENTI"));
+      for (const upgrade of upgrades) {
+        const installed = save.upgrades.includes(upgrade.id);
+        const unlocked = upgrade.requires.every(id => save.upgrades.includes(id));
+        const costs = Object.entries(upgrade.cost).map(([key, amount]) => `${amount} ${materialTypes[key].name}`).join(" + ");
+        const requirement = upgrade.requires.length ? ` · richiede ${upgrade.requires.map(id => shipUpgrades.find(entry => entry.id === id).name).join(", ")}` : "";
+        content.push(pcElement("p", "module-copy", `${upgrade.name} · ${upgrade.effect}\n${costs}${requirement}`));
+        content.push(pcButton(`${installed ? "INSTALLATO" : "INSTALLA"} · ${upgrade.name}`, `upgrade:${upgrade.id}`, installed || !unlocked || !canAfford(upgrade.cost)));
+      }
+    }
+    moduleContent.replaceChildren(...content);
+    moduleBackdrop.hidden = false;
+  }
+  function renderBoard() {
+    const board = pcElement("div", "pc-board");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 300 240"); svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", "pc-cables");
+    const paths = [
+      "M 75 55 C 75 105 120 90 150 120",
+      "M 225 55 C 225 105 180 90 150 120",
+      "M 75 185 C 75 135 120 150 150 120",
+      "M 225 185 C 225 135 180 150 150 120"
     ];
-    if (pcSection === "all" || pcSection === "team") buttons.push(
-      pcButton(`FABBRICA CAPSULA · 1 ${materialTypes.polymer.name} + 1 ${materialTypes.metal.name}`, "craft", !canAfford({ polymer: 1, metal: 1 }))
-    );
-    if (pcSection === "all" || pcSection === "blackbox") for (const module of blackBoxModules) {
-      const repaired = save.blackBox.repaired.includes(module.id);
-      buttons.push(pcButton(`RIPRISTINA · ${module.name}`, `repair:${module.id}`, repaired || save.materials[module.material] < 10));
+    blackBoxModules.forEach((module, index) => {
+      const cable = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      cable.setAttribute("d", paths[index]);
+      cable.setAttribute("class", `pc-cable${save.blackBox.repaired.includes(module.id) ? " is-active" : ""}`);
+      cable.setAttribute("data-module", module.id); svg.append(cable);
+    });
+    board.append(svg);
+    const symbols = ["⬡", "⌁", "◇", "✦"];
+    blackBoxModules.forEach((module, index) => {
+      const complete = save.blackBox.repaired.includes(module.id);
+      const button = pcButton("", `module:${module.id}`);
+      button.className = `pc-node node-${module.id}${complete ? " is-active" : ""}`;
+      button.append(pcElement("span", "node-icon", symbols[index]), pcElement("strong", "", module.name),
+        pcElement("small", "node-category", materialTypes[module.material].category),
+        pcElement("small", "", complete ? "AGGANCIATO · 10/10" : `${Math.min(save.materials[module.material], 10)}/10 · DANNEGGIATO`));
+      board.append(button);
+    });
+    const core = pcButton("", "core"); core.className = "pc-core";
+    core.append(pcElement("strong", "", "SCATOLA NERA"), pcElement("small", "", `${save.blackBox.repaired.length}/4 · DECIFRATI`));
+    board.append(core);
+    return board;
+  }
+  function renderPc() {
+    pcActions.className = "pc-actions pc-surface";
+    document.getElementById("dialog-text").textContent = pcText();
+    const nav = pcElement("div", "pc-nav");
+    nav.append(pcButton("SCATOLA NERA", "section:board"), pcButton("SQUADRA / HANGAR", "section:team"), pcButton("ATLANTE", "atlas"));
+    const craft = pcButton(`CAPSULE ${save.capsules} · FABBRICA (1 BIO + 1 METALLO)`, "craft", !canAfford({ polymer: 1, metal: 1 }));
+    craft.className = "pc-action pc-craft";
+    const content = [nav, craft];
+    if (pcSection === "board") content.push(renderBoard());
+    else {
+      content.push(pcElement("p", "pc-team-heading", "SQUADRA ATTIVA / HANGAR"));
+      for (const id of save.creatures) {
+        const active = save.team.includes(id);
+        const creature = creatureById.get(id);
+        content.push(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name}`, `team:${id}`, !active && save.team.length >= MAX_TEAM));
+      }
     }
-    if (pcSection === "all" || pcSection === "tree") for (const upgrade of shipUpgrades) {
-      const installed = save.upgrades.includes(upgrade.id);
-      const unlocked = upgrade.requires.every(id => save.upgrades.includes(id));
-      const costs = Object.entries(upgrade.cost).map(([key, amount]) => `${amount} ${materialTypes[key].name}`).join(" + ");
-      const requirement = upgrade.requires.length ? ` · richiede ${upgrade.requires.map(id => shipUpgrades.find(entry => entry.id === id).name).join(", ")}` : "";
-      buttons.push(pcButton(`${installed ? "INSTALLATO" : "INSTALLA"} · ${upgrade.name} · ${costs}${requirement}`, `upgrade:${upgrade.id}`, installed || !unlocked || !canAfford(upgrade.cost)));
-    }
-    if (pcSection === "all" || pcSection === "team") for (const id of save.creatures) {
-      const active = save.team.includes(id);
-      const creature = creatureById.get(id);
-      buttons.push(pcButton(`${active ? "SPOSTA IN HANGAR" : "SCHIERA"} · ${creature.name}`, `team:${id}`, !active && save.team.length >= MAX_TEAM));
-    }
-    pcActions.replaceChildren(...buttons);
+    pcActions.replaceChildren(...content);
+    if (selectedModule) renderModule();
   }
   function openPc() {
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
-    pcSection = "all";
+    closeModule(); pcSection = "board"; dialog.classList.remove("battle-mode"); dialog.classList.add("pc-mode");
+    document.getElementById("dialog-close").hidden = false;
     document.getElementById("dialog-kicker").textContent = "TERMINALE DI BORDO";
     document.getElementById("dialog-title").textContent = "PC di bordo";
     dialog.hidden = false; pcActions.hidden = false; renderPc();
@@ -385,7 +450,10 @@
   function performPcAction(action) {
     if (action === "atlas") { openAtlas(); return; }
     if (action === "pc") { openPc(); return; }
-    if (action.startsWith("section:")) { pcSection = action.slice(8); renderPc(); return; }
+    if (action.startsWith("section:")) { closeModule(); pcSection = action.slice(8); renderPc(); return; }
+    if (action === "core" || action.startsWith("module:")) {
+      selectedModule = action === "core" ? "core" : action.slice(7); renderModule(); return;
+    }
     if (action.startsWith("atlas:")) { showAtlasEntry(action.slice(6)); return; }
     if (action === "craft" && canAfford({ polymer: 1, metal: 1 })) {
       spend({ polymer: 1, metal: 1 }); save.capsules++;
@@ -412,6 +480,7 @@
   }
   function openAtlas() {
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true; battle = null;
+    dialog.classList.remove("pc-mode"); closeModule();
     pcActions.className = "pc-actions atlas-grid";
     document.getElementById("dialog-kicker").textContent = "ARCHIVIO BIOLOGICO";
     document.getElementById("dialog-title").textContent = `Atlante · ${atlasRoster.filter(item => save.seen.includes(item.id)).length}/${atlasRoster.length}`;
@@ -575,7 +644,7 @@
     openDialog("STIVA", "Inventario", `${resourceLines()}\n\nCapsule di cattura: ${save.capsules}\nSquadra attiva (${active.length}/${MAX_TEAM}): ${active.join(", ") || "vuota"}\nHangar: ${hangar.join(", ") || "vuoto"}\n\nScatola Nera: ${repaired}/${blackBoxModules.length} moduli ripristinati\nPotenziamenti installati: ${save.upgrades.length}/${shipUpgrades.length}\nReliquie: ${save.relics.length ? relics.filter(item => save.relics.includes(item.id)).map(item => item.title).join(", ") : "nessuna"}\n\nQuattro categorie di risorse, sei posti in squadra e ancora nessun dannato cassetto per la roba.`);
   }
   function act() {
-    if (dialogOpen) { if (!battle) closeDialog(); return; }
+    if (dialogOpen) { if (selectedModule) closeModule(); else if (!battle) closeDialog(); return; }
     const item = nearby();
     if (!item) {
       const target = nearbyCreature();
