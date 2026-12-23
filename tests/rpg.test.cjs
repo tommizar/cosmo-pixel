@@ -165,7 +165,7 @@ test("A legge i cartelli e non apre il PC durante o subito dopo la lettura", () 
   g.press("p");
   assert.equal(g.node("dialog").hidden, true);
   g.frame(8); g.press("p");
-  assert.equal(g.node("dialog-title").textContent, "PC di bordo");
+  assert.equal(g.node("dialog-title").textContent, "POTENZIAMENTI");
   assert.equal(g.saved().materials.metal, 0);
 });
 
@@ -939,6 +939,8 @@ test("i rami upgrade applicano costi, prerequisiti e progressione persistente", 
     blackBox: blackBoxFixture(["stasis"])
   }));
   g.start(); g.press("p");
+  assert.equal(g.node("dialog-title").textContent, "POTENZIAMENTI");
+  assert.equal(descendants(g.node("pc-actions")).filter(item => item.className?.split(/\s+/).includes("upgrade-category-tab")).length, 10);
   clickPcAction(g, "upgrade:select:engine");
   clickPcAction(g, "upgrade:install:engine");
   assert.equal(g.saved().upgradeLevels.engine, 1);

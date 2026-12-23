@@ -843,7 +843,7 @@
       held.delete("pc"); keys.delete("pc"); pointers.delete("pc");
     }
     pendingTransit = null; captureConfirmPending = false; battleActionButtons = []; battleScene.hidden = true; notice.classList.remove("battle-toast");
-    battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode", "map-mode", "boot-mode"); mapView.hidden = true; document.getElementById("dialog-text").hidden = false; closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; blockFire = true;
+    battle = null; battleView = false; dialogOpen = false; dialog.hidden = true; dialog.classList.remove("battle-mode", "pc-mode", "map-mode", "boot-mode"); mapView.hidden = true; document.getElementById("dialog-text").hidden = false; closeModule(); pcActions.hidden = true; document.getElementById("dialog-close").hidden = false; document.getElementById("dialog-close").textContent = "A · CHIUDI"; blockFire = true;
   }
   function nearby() {
     const p = save.player;
@@ -1559,21 +1559,33 @@
     const levelCount = Object.values(save.upgradeLevels).reduce((sum, level) => sum + level, 0);
     const maxCount = upgradeBranches.reduce((sum, branch) => sum + branch.levels.length, 0);
     view.append(pcElement("div", "upgrade-summary", `RAMI ${upgradeBranches.length}/10 · LIVELLI ${levelCount}/${maxCount} · COMPONENTI ${save.parts}`));
+    const categoryTabs = pcElement("div", "upgrade-category-tabs");
+    for (const branch of upgradeBranches) {
+      const level = save.upgradeLevels[branch.id];
+      const tab = pcButton("", `upgrade:select:${branch.id}`);
+      tab.className = `upgrade-category-tab${selectedUpgrade === branch.id ? " is-selected" : ""}`;
+      tab.append(pcElement("span", "", branch.icon), pcElement("small", "", branch.name.toUpperCase()), pcElement("b", "upgrade-category-count", `${level}/${branch.levels.length}`));
+      categoryTabs.append(tab);
+    }
+    view.append(categoryTabs);
     const filters = pcElement("div", "upgrade-filters");
     const hideMaxed = pcButton(`${upgradeFilters.hideMaxed ? "✓ " : ""}NASCONDI MAXATI`, "upgrade:filter:maxed");
     const unlockableOnly = pcButton(`${upgradeFilters.unlockableOnly ? "✓ " : ""}SOLO SBLOCCABILI`, "upgrade:filter:available");
     hideMaxed.classList.toggle?.("is-filter-active", upgradeFilters.hideMaxed);
     unlockableOnly.classList.toggle?.("is-filter-active", upgradeFilters.unlockableOnly);
     filters.append(hideMaxed, unlockableOnly); view.append(filters);
-    const selected = upgradeBranches.find(branch => branch.id === selectedUpgrade);
-    if (selected) view.append(renderUpgradeInspector(selected));
+    const selected = upgradeBranches.find(branch => branch.id === selectedUpgrade) || upgradeBranches[0];
     const visible = upgradeBranches.filter(branch =>
       (!upgradeFilters.hideMaxed || save.upgradeLevels[branch.id] < branch.levels.length) &&
       (!upgradeFilters.unlockableOnly || nextUpgradeState(branch) === "available"));
     const grid = pcElement("div", "upgrade-grid");
     grid.append(...visible.map(renderUpgradeCard));
     if (!visible.length) grid.append(pcElement("p", "upgrade-empty", "NESSUN RAMO DISPONIBILE"));
-    view.append(pcElement("h3", "upgrade-grid-heading", `CORE BUS · ${visible.length}/${upgradeBranches.length}`), grid);
+    const layout = pcElement("div", "upgrades-layout");
+    const gridWrap = pcElement("div", "upgrade-grid-wrap");
+    gridWrap.append(pcElement("h3", "upgrade-grid-heading", `CORE BUS · ${visible.length}/${upgradeBranches.length}`), grid);
+    layout.append(renderUpgradeInspector(selected), gridWrap);
+    view.append(layout);
     return view;
   }
   function renderKernelTree() {
@@ -1705,6 +1717,17 @@
   function renderPc() {
     pcActions.className = "pc-actions pc-surface";
     document.getElementById("dialog-text").textContent = "";
+    const pcTitles = {
+      upgrades: "POTENZIAMENTI",
+      tree: "PROFICIENCIES",
+      materials: "SCATOLE MATERIALI",
+      factory: "FABBRICA",
+      team: "SQUADRA",
+      inventory: "STIVA",
+      journal: "DIARIO"
+    };
+    document.getElementById("dialog-title").textContent = pcTitles[pcSection] || "CORE BUS";
+    document.getElementById("dialog-kicker").textContent = "CORE BUS";
     const nav = pcElement("nav", "pc-tabs");
     nav.setAttribute("aria-label", "Schede del Core Bus");
     nav.append(
@@ -1743,7 +1766,9 @@
     if (signDialogOpen || pendingAction === "read-sign" || elapsed < signInputLockUntil) return;
     resetJoystick(); resetDialogScroll(); dialogOpen = true; blockFire = true;
     closeModule(); pcSection = section; battleView = false; dialog.classList.remove("battle-mode"); dialog.classList.add("pc-mode");
-    document.getElementById("dialog-close").hidden = false;
+    const dialogClose = document.getElementById("dialog-close");
+    dialogClose.hidden = false;
+    dialogClose.textContent = "✕";
     document.getElementById("dialog-kicker").textContent = "TERMINALE DI BORDO";
     document.getElementById("dialog-title").textContent = "PC di bordo";
     dialog.hidden = false; pcActions.hidden = false; renderPc();
